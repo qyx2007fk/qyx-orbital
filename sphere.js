@@ -810,7 +810,6 @@
     btn.setAttribute('data-cat', it.cat);
     if (it.tone) btn.setAttribute('data-tone', it.tone);
     btn.setAttribute('data-id', it.id);
-    btn.setAttribute('data-cursor', it.isMusic ? 'PLAY ♪' : 'INSPECT');
 
     if (it.tier === 'hero') {
       var thumbHtml = it.isMusic
