@@ -2996,3 +2996,188 @@ main,
   .react-trigger { width: 36px; padding: 0; justify-content: center; }
   .mini-player { left: 12px; bottom: 68px; }
 }
+
+
+/* ============================================================
+   RGB Holographic Gradient Skin & Planet Speed Control
+   ============================================================ */
+.palette-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(14, 17, 24, 0.84);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+[data-theme="light"] .palette-pill { background: rgba(255, 255, 255, 0.9); }
+.palette-pill:hover { color: var(--text); border-color: var(--gold-line); }
+.palette-swatch.is-rgb {
+  background: conic-gradient(from 0deg, #ff2a85, #ff9900, #ffee00, #00f5a0, #00d9f5, #8b5cf6, #ff2a85) !important;
+  box-shadow: 0 0 12px rgba(0, 217, 245, 0.85), 0 0 20px rgba(255, 42, 133, 0.55) !important;
+  animation: rgbSpin 3s linear infinite;
+}
+
+.speed-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(14, 17, 24, 0.82);
+}
+[data-theme="light"] .speed-ctrl { background: rgba(255, 255, 255, 0.88); }
+.speed-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.speed-slider {
+  width: 68px;
+  height: 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+  cursor: pointer;
+}
+[data-theme="light"] .speed-slider { background: rgba(15, 17, 21, 0.14); }
+.speed-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  border: 2px solid #0b0d12;
+  box-shadow: 0 0 8px var(--gold);
+  cursor: pointer;
+}
+.speed-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  border: 2px solid #0b0d12;
+  cursor: pointer;
+}
+.speed-val {
+  min-width: 38px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+[data-theme="light"] .speed-val { color: var(--gold); }
+.speed-val:hover {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+}
+
+@media (max-width: 1500px) {
+  .telemetry-readout { display: none; }
+}
+@media (max-width: 1180px) {
+  .hud-guide { display: none; }
+}
+@media (max-width: 780px) {
+  .speed-slider { width: 52px; }
+  .palette-pill span#paletteLabel { display: none; }
+  .palette-pill { padding: 0 10px; }
+}
+
+/* ---------- Full-Spectrum RGB Holographic Skin ---------- */
+@keyframes rgbFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes rgbSpin {
+  to { transform: rotate(360deg); }
+}
+
+:root[data-skin="rgb"] .studio-backdrop {
+  background:
+    radial-gradient(62% 52% at 18% 16%, rgba(255, 42, 133, 0.2), transparent 64%),
+    radial-gradient(58% 50% at 84% 20%, rgba(0, 217, 245, 0.22), transparent 64%),
+    radial-gradient(60% 54% at 52% 88%, rgba(139, 92, 246, 0.22), transparent 66%),
+    radial-gradient(44% 40% at 62% 48%, rgba(0, 245, 160, 0.1), transparent 68%),
+    #05060b;
+}
+:root[data-theme="light"][data-skin="rgb"] .studio-backdrop {
+  background:
+    radial-gradient(62% 52% at 18% 16%, rgba(255, 42, 133, 0.14), transparent 64%),
+    radial-gradient(58% 50% at 84% 20%, rgba(0, 198, 255, 0.16), transparent 64%),
+    radial-gradient(60% 54% at 52% 88%, rgba(139, 92, 246, 0.15), transparent 66%),
+    #f5f7fc;
+}
+
+:root[data-skin="rgb"] .gold-chrome {
+  background: linear-gradient(105deg, #ff2a85 0%, #ffae00 22%, #00f5a0 46%, #00d9f5 70%, #a855f7 88%, #ff2a85 100%);
+  background-size: 280% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rgbFlow 5.5s linear infinite;
+}
+
+:root[data-skin="rgb"] .btn-gold,
+:root[data-skin="rgb"] .dock-btn.is-active,
+:root[data-skin="rgb"] .deck-btn--main,
+:root[data-skin="rgb"] .mp-play,
+:root[data-skin="rgb"] .explore-bar i,
+:root[data-skin="rgb"] .inspector-accent,
+:root[data-skin="rgb"] .react-mode-btn.is-active {
+  background: linear-gradient(110deg, #ff2a85, #ff9e00, #00f5a0, #00d9f5, #8b5cf6, #ff2a85);
+  background-size: 300% 100%;
+  color: #07080d;
+  border-color: rgba(255, 255, 255, 0.45);
+  animation: rgbFlow 4.5s linear infinite;
+  box-shadow: 0 8px 26px -8px rgba(0, 217, 245, 0.6), 0 0 18px -6px rgba(255, 42, 133, 0.5);
+}
+
+:root[data-skin="rgb"] .palette-pill,
+:root[data-skin="rgb"] .morph-btn,
+:root[data-skin="rgb"] .mini-player {
+  border-color: rgba(0, 217, 245, 0.48);
+  box-shadow: 0 0 22px -8px rgba(255, 42, 133, 0.55), 0 0 16px -6px rgba(0, 217, 245, 0.45);
+}
+
+:root[data-skin="rgb"] .s-node.is-active,
+:root[data-skin="rgb"] .s-node--hero:hover {
+  border-color: rgba(0, 245, 160, 0.72);
+  box-shadow: 0 0 28px -6px rgba(0, 217, 245, 0.65), 0 0 20px -8px rgba(255, 42, 133, 0.55);
+}
+
+:root[data-skin="rgb"] .s-thumb--music {
+  background: conic-gradient(from 40deg, #ff2a85, #ffae00, #00f5a0, #00d9f5, #8b5cf6, #ff2a85);
+  color: #07080d;
+  font-weight: 700;
+}
+
+:root[data-skin="rgb"] .speed-slider::-webkit-slider-thumb {
+  background: linear-gradient(135deg, #ff2a85, #00f5a0, #00d9f5);
+  box-shadow: 0 0 10px rgba(0, 217, 245, 0.8);
+}
+
+:root[data-skin="rgb"] .mp-eq i {
+  background: linear-gradient(180deg, #00f5a0, #00d9f5, #ff2a85);
+}

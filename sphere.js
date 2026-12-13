@@ -21,7 +21,10 @@
   var pulseBtn = document.getElementById('pulseBtn');
   var paletteBtn = document.getElementById('paletteBtn');
   var paletteSwatch = document.getElementById('paletteSwatch');
+  var paletteLabel = document.getElementById('paletteLabel');
   var spinToggle = document.getElementById('spinToggle');
+  var spinSpeedEl = document.getElementById('spinSpeed');
+  var spinSpeedValEl = document.getElementById('spinSpeedVal');
   var zoomInBtn = document.getElementById('zoomIn');
   var zoomOutBtn = document.getElementById('zoomOut');
   var telemetryEl = document.getElementById('telemetryReadout');
@@ -540,36 +543,48 @@
     .catch(function () {});
 
   /* ---------------------------------------------------------
-     1. 4 Real-Time Spectrum Palettes
+     1. 5 Real-Time Spectrum Palettes (Including Full RGB Holographic Skin!)
      --------------------------------------------------------- */
   var PALETTES = [
-    { name: '香槟曜石', primary: '#d6b882', bright: '#ecd5a7', secondary: '#6fa8ff', ringA: 'rgba(214,184,130,0.24)', ringB: 'rgba(111,168,255,0.18)', pulseA: '#ecd5a7', pulseB: '#7cb4ff', orbRimA: 'rgba(243,245,248,0.44)', orbRimB: 'rgba(214,184,130,0.32)', aura: 'rgba(111,168,255,0.16)' },
-    { name: '冰蓝星际', primary: '#60a5fa', bright: '#93c5fd', secondary: '#c084fc', ringA: 'rgba(96,165,250,0.26)', ringB: 'rgba(192,132,252,0.18)', pulseA: '#93c5fd', pulseB: '#d8b4fe', orbRimA: 'rgba(191,219,254,0.46)', orbRimB: 'rgba(96,165,250,0.34)', aura: 'rgba(96,165,250,0.2)' },
-    { name: '翡翠极光', primary: '#34d399', bright: '#6ee7b7', secondary: '#38bdf8', ringA: 'rgba(52,211,153,0.24)', ringB: 'rgba(56,189,248,0.18)', pulseA: '#6ee7b7', pulseB: '#7dd3fc', orbRimA: 'rgba(209,250,229,0.42)', orbRimB: 'rgba(52,211,153,0.32)', aura: 'rgba(52,211,153,0.16)' },
-    { name: '赤金熔岩', primary: '#f59e0b', bright: '#fcd34d', secondary: '#fb7185', ringA: 'rgba(245,158,11,0.24)', ringB: 'rgba(251,113,133,0.18)', pulseA: '#fcd34d', pulseB: '#fda4af', orbRimA: 'rgba(254,243,199,0.44)', orbRimB: 'rgba(251,113,133,0.32)', aura: 'rgba(245,158,11,0.16)' }
+    { name: '香槟曜石', short: '曜石金', primary: '#d6b882', bright: '#ecd5a7', secondary: '#6fa8ff', ringA: 'rgba(214,184,130,0.24)', ringB: 'rgba(111,168,255,0.18)', pulseA: '#ecd5a7', pulseB: '#7cb4ff', orbRimA: 'rgba(243,245,248,0.44)', orbRimB: 'rgba(214,184,130,0.32)', aura: 'rgba(111,168,255,0.16)' },
+    { name: '炫彩 RGB 流光', short: 'RGB', isRGB: true, primary: '#00f5a0', bright: '#00d9f5', secondary: '#ff2a85', ringA: 'rgba(0,217,245,0.34)', ringB: 'rgba(255,42,133,0.3)', pulseA: '#00f5a0', pulseB: '#ff2a85', orbRimA: 'rgba(0,245,160,0.6)', orbRimB: 'rgba(255,42,133,0.52)', aura: 'rgba(139,92,246,0.24)' },
+    { name: '冰蓝星际', short: '冰蓝', primary: '#60a5fa', bright: '#93c5fd', secondary: '#c084fc', ringA: 'rgba(96,165,250,0.26)', ringB: 'rgba(192,132,252,0.18)', pulseA: '#93c5fd', pulseB: '#d8b4fe', orbRimA: 'rgba(191,219,254,0.46)', orbRimB: 'rgba(96,165,250,0.34)', aura: 'rgba(96,165,250,0.2)' },
+    { name: '翡翠极光', short: '翡翠', primary: '#34d399', bright: '#6ee7b7', secondary: '#38bdf8', ringA: 'rgba(52,211,153,0.24)', ringB: 'rgba(56,189,248,0.18)', pulseA: '#6ee7b7', pulseB: '#7dd3fc', orbRimA: 'rgba(209,250,229,0.42)', orbRimB: 'rgba(52,211,153,0.32)', aura: 'rgba(52,211,153,0.16)' },
+    { name: '赤金熔岩', short: '熔岩', primary: '#f59e0b', bright: '#fcd34d', secondary: '#fb7185', ringA: 'rgba(245,158,11,0.24)', ringB: 'rgba(251,113,133,0.18)', pulseA: '#fcd34d', pulseB: '#fda4af', orbRimA: 'rgba(254,243,199,0.44)', orbRimB: 'rgba(251,113,133,0.32)', aura: 'rgba(245,158,11,0.16)' }
   ];
   var paletteIdx = 0;
+  var rgbHue = 0;
 
-  function applyPalette(idx) {
-    paletteIdx = idx % PALETTES.length;
+  function applyPalette(idx, persist) {
+    paletteIdx = ((idx % PALETTES.length) + PALETTES.length) % PALETTES.length;
     var p = PALETTES[paletteIdx];
     root.style.setProperty('--gold', p.primary);
     root.style.setProperty('--gold-bright', p.bright);
     root.style.setProperty('--gold-line', p.primary + '66');
     root.style.setProperty('--gold-soft', p.primary + '22');
     root.style.setProperty('--sapphire', p.secondary);
+    if (p.isRGB) root.dataset.skin = 'rgb';
+    else delete root.dataset.skin;
+
     if (paletteSwatch) {
-      paletteSwatch.style.background = p.primary;
-      paletteSwatch.style.boxShadow = '0 0 8px ' + p.primary;
+      paletteSwatch.classList.toggle('is-rgb', Boolean(p.isRGB));
+      if (!p.isRGB) {
+        paletteSwatch.style.background = p.primary;
+        paletteSwatch.style.boxShadow = '0 0 8px ' + p.primary;
+      }
     }
+    if (paletteLabel) paletteLabel.textContent = p.short || p.name;
     orbCacheRadius = 0;
+    if (persist !== false) {
+      try { localStorage.setItem('qyx-palette-v1', String(paletteIdx)); } catch (e) {}
+    }
   }
 
   if (paletteBtn) {
     paletteBtn.addEventListener('click', function () {
-      applyPalette(paletteIdx + 1);
+      applyPalette(paletteIdx + 1, true);
       playNoteIdx(paletteIdx * 2 + 2, 0.05);
-      if (window.QYX) window.QYX.toast('✦ 光谱主题：' + PALETTES[paletteIdx].name);
+      if (window.QYX) window.QYX.toast('✦ 光谱皮肤：' + PALETTES[paletteIdx].name);
     });
   }
 
@@ -1086,7 +1101,12 @@
 
   function triggerGravityPulse(px, py, strong, silent) {
     var pal = PALETTES[paletteIdx];
-    pulses.push({ x: px, y: py, r: 8, maxR: strong ? 240 : 145, alpha: strong ? 0.9 : 0.55, color: pal.bright });
+    var colA = pal.isRGB ? ('hsl(' + Math.round(rgbHue) + ',98%,66%)') : pal.bright;
+    pulses.push({ x: px, y: py, r: 8, maxR: strong ? 250 : 145, alpha: strong ? 0.92 : 0.55, color: colA });
+    if (pal.isRGB && strong) {
+      var colB = 'hsl(' + Math.round((rgbHue + 145) % 360) + ',98%,64%)';
+      pulses.push({ x: px, y: py, r: 22, maxR: 285, alpha: 0.72, color: colB });
+    }
     radialVel += strong ? 0.08 : 0.036;
     if (!silent) {
       velY += strong ? 0.016 : 0.006;
@@ -1115,7 +1135,10 @@
     var speed = 2.4 + Math.random() * 2.1;
     var isRare = Math.random() < 0.24;
     var pal = PALETTES[paletteIdx];
-    meteors.push({ x: mx, y: my, vx: Math.cos(aimAngle) * speed, vy: Math.sin(aimAngle) * speed, r: isRare ? 7.5 : 5.5, pts: isRare ? 200 : 100, color: isRare ? pal.bright : pal.secondary });
+    var mCol = pal.isRGB
+      ? ('hsl(' + Math.round((rgbHue + Math.random() * 240) % 360) + ',96%,65%)')
+      : (isRare ? pal.bright : pal.secondary);
+    meteors.push({ x: mx, y: my, vx: Math.cos(aimAngle) * speed, vy: Math.sin(aimAngle) * speed, r: isRare ? 7.5 : 5.5, pts: isRare ? 200 : 100, color: mCol });
   }
 
   function startPlayMode() {
@@ -1203,18 +1226,48 @@
   if (gmExitBtn) gmExitBtn.addEventListener('click', stopPlayMode);
 
   /* ---------------------------------------------------------
-     8. Camera Controls, Morphing & Cached Offscreen Orb
+     8. Camera Controls, Speed Regulator, Morphing & Cached Orb
      --------------------------------------------------------- */
-  var shapeIdx = 0, autoSpin = true;
+  var shapeIdx = 0, autoSpin = true, spinSpeed = 1.0;
   var rotX = 0.14, rotY = -0.16, velX = 0, velY = 0.0022;
   var zoom = 1.0, targetZoom = 1.0;
   var focusActive = false, targetRotX = 0, targetRotY = 0, centerOffsetX = 0;
+  var ringPhase = 0, lastFrameTs = 0;
+
+  var SPEED_PRESETS = [1.0, 2.0, 3.5, -1.5, 0.4];
+
+  function syncSpinIcons() {
+    if (!spinToggle) return;
+    var ip = spinToggle.querySelector('.icon-pause');
+    var il = spinToggle.querySelector('.icon-play');
+    if (ip) ip.hidden = !autoSpin;
+    if (il) il.hidden = autoSpin;
+  }
+
+  function setSpinSpeed(val, persist, showToast) {
+    var clamped = Math.max(-4, Math.min(4, Math.round(Number(val) * 10) / 10));
+    if (!isFinite(clamped)) clamped = 1.0;
+    spinSpeed = clamped;
+    if (spinSpeedEl) spinSpeedEl.value = String(spinSpeed);
+    if (spinSpeedValEl) spinSpeedValEl.textContent = (spinSpeed === 0 ? '0.0' : spinSpeed.toFixed(1)) + '×';
+    if (spinSpeed !== 0 && !autoSpin) {
+      autoSpin = true;
+      syncSpinIcons();
+    }
+    if (persist !== false) {
+      try { localStorage.setItem('qyx-spin-speed-v1', String(spinSpeed)); } catch (e) {}
+    }
+    if (showToast && window.QYX) {
+      var dir = spinSpeed < 0 ? '反向 ' : (spinSpeed === 0 ? '已静止 ' : '');
+      window.QYX.toast('✦ 星球转速：' + dir + spinSpeed.toFixed(1) + '×');
+    }
+  }
 
   var orbCache = document.createElement('canvas');
   var orbCacheRadius = 0, orbCacheKey = '';
 
   function buildOrbCache(rad, isLight) {
-    var size = Math.ceil(rad * 2.6);
+    var size = Math.ceil(rad * 2.7);
     if (size < 32) return;
     var pal = PALETTES[paletteIdx];
     orbCache.width = size;
@@ -1223,6 +1276,68 @@
     orbCacheKey = (isLight ? 'L' : 'D') + paletteIdx;
     var octx = orbCache.getContext('2d');
     var c = size * 0.5;
+
+    if (pal.isRGB) {
+      // Vibrant Holographic Full-Spectrum Rainbow Orb (cached once, rotated at 120fps!)
+      var conic = octx.createConicGradient ? octx.createConicGradient(0, c, c) : octx.createLinearGradient(c - rad, c - rad, c + rad, c + rad);
+      conic.addColorStop(0.0, 'rgba(255, 42, 133, 0.42)');
+      conic.addColorStop(0.17, 'rgba(255, 158, 0, 0.36)');
+      conic.addColorStop(0.34, 'rgba(0, 245, 160, 0.38)');
+      conic.addColorStop(0.52, 'rgba(0, 217, 245, 0.44)');
+      conic.addColorStop(0.72, 'rgba(139, 92, 246, 0.44)');
+      conic.addColorStop(0.88, 'rgba(236, 72, 153, 0.42)');
+      conic.addColorStop(1.0, 'rgba(255, 42, 133, 0.42)');
+
+      // Soft outer neon rainbow aura masked smoothly by radial fade
+      octx.save();
+      octx.fillStyle = conic;
+      octx.beginPath();
+      octx.arc(c, c, rad * 1.3, 0, Math.PI * 2);
+      octx.fill();
+      octx.globalCompositeOperation = 'destination-in';
+      var mask = octx.createRadialGradient(c, c, rad * 0.72, c, c, rad * 1.3);
+      mask.addColorStop(0, 'rgba(0,0,0,0.85)');
+      mask.addColorStop(0.55, 'rgba(0,0,0,0.42)');
+      mask.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.fillStyle = mask;
+      octx.beginPath();
+      octx.arc(c, c, rad * 1.3, 0, Math.PI * 2);
+      octx.fill();
+      octx.restore();
+
+      // Deep holographic glass sphere interior
+      var rgbBody = octx.createRadialGradient(c - rad * 0.3, c - rad * 0.32, rad * 0.06, c, c, rad);
+      if (isLight) {
+        rgbBody.addColorStop(0, 'rgba(255,255,255,0.92)');
+        rgbBody.addColorStop(0.55, 'rgba(232,238,255,0.52)');
+        rgbBody.addColorStop(0.88, 'rgba(168,85,247,0.22)');
+        rgbBody.addColorStop(1, 'rgba(0,217,245,0.34)');
+      } else {
+        rgbBody.addColorStop(0, 'rgba(42,30,78,0.62)');
+        rgbBody.addColorStop(0.48, 'rgba(10,12,24,0.78)');
+        rgbBody.addColorStop(0.84, 'rgba(22,34,66,0.58)');
+        rgbBody.addColorStop(1, 'rgba(0,217,245,0.38)');
+      }
+      octx.fillStyle = rgbBody;
+      octx.beginPath();
+      octx.arc(c, c, rad, 0, Math.PI * 2);
+      octx.fill();
+
+      // Crisp luminous rainbow Fresnel rim
+      var rimConic = octx.createConicGradient ? octx.createConicGradient(0, c, c) : octx.createLinearGradient(c - rad, c - rad, c + rad, c + rad);
+      rimConic.addColorStop(0.0, '#ff2a85');
+      rimConic.addColorStop(0.18, '#ffae00');
+      rimConic.addColorStop(0.36, '#00f5a0');
+      rimConic.addColorStop(0.55, '#00d9f5');
+      rimConic.addColorStop(0.76, '#a855f7');
+      rimConic.addColorStop(1.0, '#ff2a85');
+      octx.strokeStyle = rimConic;
+      octx.lineWidth = 2.2;
+      octx.beginPath();
+      octx.arc(c, c, rad, 0, Math.PI * 2);
+      octx.stroke();
+      return;
+    }
 
     var outer = octx.createRadialGradient(c, c, rad * 0.82, c, c, rad * 1.28);
     outer.addColorStop(0, isLight ? 'rgba(30,58,138,0.08)' : pal.aura);
@@ -1360,10 +1475,21 @@
   if (spinToggle) {
     spinToggle.addEventListener('click', function () {
       autoSpin = !autoSpin;
-      var ip = spinToggle.querySelector('.icon-pause');
-      var il = spinToggle.querySelector('.icon-play');
-      if (ip) ip.hidden = !autoSpin;
-      if (il) il.hidden = autoSpin;
+      if (autoSpin && spinSpeed === 0) setSpinSpeed(1.0, true, false);
+      syncSpinIcons();
+    });
+  }
+  if (spinSpeedEl) {
+    spinSpeedEl.addEventListener('input', function () {
+      setSpinSpeed(spinSpeedEl.value, true, false);
+    });
+  }
+  if (spinSpeedValEl) {
+    spinSpeedValEl.addEventListener('click', function () {
+      var curIdx = SPEED_PRESETS.findIndex(function (v) { return Math.abs(v - spinSpeed) < 0.05; });
+      var nextVal = SPEED_PRESETS[(curIdx + 1) % SPEED_PRESETS.length];
+      setSpinSpeed(nextVal, true, true);
+      playNoteIdx((curIdx + 3) % PENTATONIC.length, 0.045);
     });
   }
   if (zoomInBtn) zoomInBtn.addEventListener('click', function () { targetZoom = Math.min(1.38, targetZoom + 0.14); });
@@ -1374,8 +1500,22 @@
       e.preventDefault();
       if (playMode) stopPlayMode();
       setCategory('all');
-      targetZoom = 1.0; focusActive = false; autoSpin = true; velY = 0.003; velX = 0;
+      targetZoom = 1.0; focusActive = false; autoSpin = true; setSpinSpeed(1.0, true, false); velY = 0.003; velX = 0;
+      syncSpinIcons();
     });
+  }
+
+  // Restore saved spectrum skin & planet spin speed
+  try {
+    var savedPal = parseInt(localStorage.getItem('qyx-palette-v1') || '0', 10);
+    if (!isNaN(savedPal) && savedPal >= 0 && savedPal < PALETTES.length) applyPalette(savedPal, false);
+    else applyPalette(0, false);
+    var savedSpd = localStorage.getItem('qyx-spin-speed-v1');
+    if (savedSpd !== null && savedSpd !== '') setSpinSpeed(Number(savedSpd), false, false);
+    else setSpinSpeed(1.0, false, false);
+  } catch (e) {
+    applyPalette(0, false);
+    setSpinSpeed(1.0, false, false);
   }
 
   /* ---------------------------------------------------------
@@ -1495,9 +1635,13 @@
 
   function render(ts) {
     frameCount++;
+    var dt = lastFrameTs ? Math.min(48, Math.max(4, (ts || 0) - lastFrameTs)) : 16.6;
+    lastFrameTs = ts || 0;
+
     ctx.clearRect(0, 0, W, H);
     var isLight = root.dataset.theme === 'light';
     var pal = PALETTES[paletteIdx];
+    var isRGB = Boolean(pal.isRGB);
     var cacheKey = (isLight ? 'L' : 'D') + paletteIdx;
 
     // 0. Sample Real-Time Audio FFT Spectrum (Zero GC!)
@@ -1516,10 +1660,11 @@
       audioMid += (mNow - audioMid) * 0.25;
       audioHigh += (hNow - audioHigh) * 0.25;
 
-      // Crisp Beat Detection -> Auto Subtle Golden Shockwave!
+      // Crisp Beat Detection -> Auto Subtle Shockwave!
       if (bNow - prevBass > 0.22 && bNow > 0.48 && (ts - lastBeatAt) > 260) {
         lastBeatAt = ts;
-        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.28 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.45, color: pal.bright });
+        var beatCol = isRGB ? ('hsl(' + Math.round(rgbHue) + ',98%,66%)') : pal.bright;
+        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.28 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.48, color: beatCol });
       }
       prevBass = bNow;
     } else {
@@ -1527,6 +1672,21 @@
       audioMid *= 0.88;
       audioHigh *= 0.88;
       prevBass = 0;
+    }
+
+    // Dynamic Full-Spectrum RGB Hue Progression
+    if (isRGB) {
+      rgbHue = (rgbHue + dt * (0.055 + audioBass * 0.14)) % 360;
+      if (frameCount % 6 === 0) {
+        var h1 = Math.round(rgbHue);
+        var h2 = (h1 + 115) % 360;
+        var h3 = (h1 + 225) % 360;
+        root.style.setProperty('--gold', 'hsl(' + h1 + ',94%,62%)');
+        root.style.setProperty('--gold-bright', 'hsl(' + h2 + ',96%,68%)');
+        root.style.setProperty('--gold-line', 'hsla(' + h1 + ',94%,62%,0.52)');
+        root.style.setProperty('--gold-soft', 'hsla(' + h1 + ',94%,62%,0.16)');
+        root.style.setProperty('--sapphire', 'hsl(' + h3 + ',94%,66%)');
+      }
     }
 
     // Spring recoil for Gravity Pulse
@@ -1545,11 +1705,15 @@
       rotX += (targetRotX - rotX) * 0.095;
     } else if (!dragging) {
       velX *= 0.93;
-      var cruise = autoSpin ? ((playMode ? 0.0055 : 0.0022) + audioBass * 0.008) : 0;
-      velY += (cruise - velY) * 0.035;
+      var baseSpin = (playMode ? 0.0055 : 0.0022) * spinSpeed;
+      var audioSpinBoost = spinSpeed !== 0 ? (audioBass * 0.008 * (spinSpeed < 0 ? -1 : 1)) : 0;
+      var cruise = autoSpin ? (baseSpin + audioSpinBoost) : 0;
+      velY += (cruise - velY) * 0.045;
       rotY += velY;
       rotX = Math.max(-1.22, Math.min(1.22, rotX + velX));
     }
+
+    ringPhase += dt * (0.0006 + audioMid * 0.00045) * (autoSpin ? (spinSpeed === 0 ? 0.15 : spinSpeed) : 0);
 
     var cx = W * 0.5 + centerOffsetX;
     var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.15 : 0);
@@ -1558,8 +1722,28 @@
     var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
     var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
+    // Pre-build 1 single RGB holographic linear gradient across the sphere (reused across mesh, dots & spectrum!)
+    var rgbGrad = null;
+    var rgbGradSoft = null;
+    if (isRGB) {
+      var gh = rgbHue;
+      rgbGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+      rgbGrad.addColorStop(0.0, 'hsl(' + Math.round(gh) + ', 96%, 64%)');
+      rgbGrad.addColorStop(0.33, 'hsl(' + Math.round((gh + 95) % 360) + ', 96%, 62%)');
+      rgbGrad.addColorStop(0.66, 'hsl(' + Math.round((gh + 195) % 360) + ', 96%, 64%)');
+      rgbGrad.addColorStop(1.0, 'hsl(' + Math.round((gh + 290) % 360) + ', 96%, 66%)');
+
+      rgbGradSoft = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+      rgbGradSoft.addColorStop(0.0, 'hsla(' + Math.round(gh) + ', 95%, 64%, 0.42)');
+      rgbGradSoft.addColorStop(0.35, 'hsla(' + Math.round((gh + 110) % 360) + ', 95%, 62%, 0.42)');
+      rgbGradSoft.addColorStop(0.7, 'hsla(' + Math.round((gh + 220) % 360) + ', 95%, 64%, 0.42)');
+      rgbGradSoft.addColorStop(1.0, 'hsla(' + Math.round((gh + 320) % 360) + ', 95%, 66%, 0.42)');
+    }
+
     // 1. Batched ambient deep-space parallax dust
-    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.16)' : 'rgba(216,228,255,0.24)';
+    ctx.fillStyle = isRGB
+      ? ('hsla(' + Math.round((rgbHue + 180) % 360) + ',90%,72%,0.34)')
+      : (isLight ? 'rgba(15,23,42,0.16)' : 'rgba(216,228,255,0.24)');
     ctx.beginPath();
     for (var s = 0; s < 48; s++) {
       var bx = ((bgStars[s * 3] * W - rotY * 22 * bgStars[s * 3 + 2]) % W + W) % W;
@@ -1579,24 +1763,34 @@
       if (orbCache.width > 0) {
         var drawSize = orbCache.width * (radius / Math.max(1, orbCacheRadius));
         var half = drawSize * 0.5;
-        ctx.drawImage(orbCache, cx - half, cy - half, drawSize, drawSize);
+        if (isRGB) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate((ts || 0) * 0.00075);
+          ctx.drawImage(orbCache, -half, -half, drawSize, drawSize);
+          ctx.restore();
+        } else {
+          ctx.drawImage(orbCache, cx - half, cy - half, drawSize, drawSize);
+        }
       }
-      var tSec = (ts || 0) * (0.0006 + audioMid * 0.0004);
-      drawOrbitalRing(cx, cy, radius, 1.16 + rotX * 0.2, 0.36, tSec, pal.ringA, pal.pulseA);
-      drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -tSec * 0.78 + 2.1, pal.ringB, pal.pulseB);
+      var ringColA = isRGB ? rgbGradSoft : pal.ringA;
+      var ringColB = isRGB ? ('hsla(' + Math.round((rgbHue + 150) % 360) + ',96%,64%,0.34)') : pal.ringB;
+      var pulseColA = isRGB ? ('hsl(' + Math.round((rgbHue + 40) % 360) + ',98%,70%)') : pal.pulseA;
+      var pulseColB = isRGB ? ('hsl(' + Math.round((rgbHue + 210) % 360) + ',98%,68%)') : pal.pulseB;
+      drawOrbitalRing(cx, cy, radius, 1.16 + rotX * 0.2, 0.36, ringPhase, ringColA, pulseColA);
+      drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -ringPhase * 0.78 + 2.1, ringColB, pulseColB);
     }
 
     // 2.5 Batched 64-Bar 360° Luxury Circular Audio Spectrum Crown (1 single stroke call!)
     if (audioActive && (audioBass + audioMid + audioHigh) > 0.015) {
       var bars = 64;
       var rInner = radius * 1.03;
-      ctx.strokeStyle = pal.bright;
-      ctx.lineWidth = 1.8;
-      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
+      ctx.lineWidth = isRGB ? 2.2 : 1.8;
+      ctx.globalAlpha = isRGB ? 0.88 : 0.72;
       ctx.beginPath();
       for (var bi2 = 0; bi2 < bars; bi2++) {
         var ang = (bi2 / bars) * Math.PI * 2 - Math.PI * 0.5 + rotY * 0.3;
-        // Mirror spectrum symmetrically for balanced luxury aesthetic
         var binIdx = bi2 < 32 ? bi2 * 2 : (63 - bi2) * 2;
         var amp = (freqData[binIdx] || 0) / 255;
         var barLen = 4 + amp * amp * radius * 0.36;
@@ -1632,8 +1826,10 @@
     }
 
     // 4. Batched Edges (2 stroke calls)
-    ctx.lineWidth = 0.75 + audioMid * 0.45;
-    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(196,214,255,0.065)';
+    ctx.lineWidth = (isRGB ? 0.95 : 0.75) + audioMid * 0.45;
+    ctx.strokeStyle = isRGB
+      ? ('hsla(' + Math.round((rgbHue + 200) % 360) + ',90%,62%,0.13)')
+      : (isLight ? 'rgba(15,23,42,0.06)' : 'rgba(196,214,255,0.065)');
     ctx.beginPath();
     for (var e = 0; e < meshEdges.length; e += 2) {
       var ea = meshEdges[e], eb = meshEdges[e + 1];
@@ -1641,7 +1837,9 @@
     }
     ctx.stroke();
 
-    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.16)' : (audioBass > 0.25 ? pal.ringA : 'rgba(214,226,255,0.2)');
+    ctx.strokeStyle = isRGB
+      ? rgbGradSoft
+      : (isLight ? 'rgba(15,23,42,0.16)' : (audioBass > 0.25 ? pal.ringA : 'rgba(214,226,255,0.2)'));
     ctx.beginPath();
     for (var e2 = 0; e2 < meshEdges.length; e2 += 2) {
       var fa = meshEdges[e2], fb = meshEdges[e2 + 1];
@@ -1650,16 +1848,18 @@
     ctx.stroke();
 
     // 5. Batched Vertices (2 fill calls)
-    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.18)' : 'rgba(198,214,255,0.2)';
+    ctx.fillStyle = isRGB
+      ? ('hsla(' + Math.round((rgbHue + 240) % 360) + ',90%,66%,0.26)')
+      : (isLight ? 'rgba(15,23,42,0.18)' : 'rgba(198,214,255,0.2)');
     ctx.beginPath();
     for (var v = 0; v < MESH_COUNT; v++) {
       if (projZ[v] <= 0) { ctx.moveTo(projX[v] + 1.1, projY[v]); ctx.arc(projX[v], projY[v], 1.1, 0, Math.PI * 2); }
     }
     ctx.fill();
 
-    ctx.fillStyle = isLight ? 'rgba(15,23,42,0.52)' : pal.bright;
-    ctx.globalAlpha = Math.min(1, 0.62 + audioHigh * 0.38);
-    var dotR = 1.65 + audioHigh * 1.1;
+    ctx.fillStyle = isRGB ? rgbGrad : (isLight ? 'rgba(15,23,42,0.52)' : pal.bright);
+    ctx.globalAlpha = Math.min(1, (isRGB ? 0.85 : 0.62) + audioHigh * 0.38);
+    var dotR = (isRGB ? 1.9 : 1.65) + audioHigh * 1.1;
     ctx.beginPath();
     for (var v2 = 0; v2 < MESH_COUNT; v2++) {
       if (projZ[v2] > 0) { ctx.moveTo(projX[v2] + dotR, projY[v2]); ctx.arc(projX[v2], projY[v2], dotR, 0, Math.PI * 2); }
@@ -1687,8 +1887,8 @@
     }
 
     if (!playMode) {
-      ctx.strokeStyle = pal.ringA;
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = isRGB ? rgbGradSoft : pal.ringA;
+      ctx.lineWidth = isRGB ? 1.3 : 1.1;
       ctx.beginPath();
       var prevArc = null;
       for (var c = 0; c < nodes.length; c++) {
@@ -1702,12 +1902,12 @@
 
       if (activeNodeIdx !== -1) {
         var sel = nodes[activeNodeIdx];
-        ctx.strokeStyle = pal.primary;
-        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = isRGB ? rgbGrad : pal.primary;
+        ctx.lineWidth = isRGB ? 1.7 : 1.3;
         ctx.beginPath();
         ctx.arc(sel.sx, sel.sy, 26 + audioBass * 10, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = pal.ringA;
+        ctx.strokeStyle = isRGB ? rgbGradSoft : pal.ringA;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(sel.sx, sel.sy);
@@ -1847,7 +2047,11 @@
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
       { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 17 个节点同步实时形变', tag: '3D', run: morphShape },
-      { title: '切换球体光谱配色', sub: '香槟曜石 / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1); } },
+      { title: '开启「炫彩 RGB 流光」渐变皮肤', sub: '全息彩虹球体、流动霓虹网格与全页炫彩 UI', tag: 'RGB', run: function () { applyPalette(1, true); if (window.QYX) window.QYX.toast('✦ 已开启炫彩 RGB 流光皮肤'); } },
+      { title: '切换球体光谱配色', sub: '香槟曜石 / 炫彩 RGB / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1, true); if (window.QYX) window.QYX.toast('✦ 光谱皮肤：' + PALETTES[paletteIdx].name); } },
+      { title: '星球转速：极速狂飙 (3.5×)', sub: '高速自转与轨道星环加速', tag: 'SPEED', run: function () { setSpinSpeed(3.5, true, true); } },
+      { title: '星球转速：反向自转 (-1.5×)', sub: '逆向公转与星环反转', tag: 'SPEED', run: function () { setSpinSpeed(-1.5, true, true); } },
+      { title: '星球转速：恢复标准 (1.0×)', sub: '重置为标准巡航速度', tag: 'SPEED', run: function () { setSpinSpeed(1.0, true, true); } },
       { title: '切换深色 / 浅色外观', sub: '曜石黑 / 铂金浅色', tag: 'THEME', run: function () { if (window.QYX) window.QYX.toggleTheme(); } }
     ]);
 
