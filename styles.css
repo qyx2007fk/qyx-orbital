@@ -2651,3 +2651,348 @@ main,
   .game-hud-card { gap: 12px; padding: 8px 12px 8px 16px; }
   .game-stat b { font-size: 14px; }
 }
+
+/* ============================================================
+   Music Playlist Player & Audio Reactivity UI
+   ============================================================ */
+.react-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: rgba(14, 17, 24, 0.82);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+[data-theme="light"] .react-trigger { background: rgba(255, 255, 255, 0.88); }
+.react-trigger .icon { width: 14px; height: 14px; }
+.react-trigger:hover { color: var(--text); border-color: var(--gold-line); }
+.react-trigger.is-live {
+  border-color: var(--sapphire);
+  background: rgba(111, 168, 255, 0.16);
+  color: var(--text);
+  box-shadow: 0 0 18px -4px rgba(111, 168, 255, 0.55);
+}
+
+/* Music Node Thumbnail Disc */
+.s-thumb--music {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 30%, #3a4668, #111524 72%);
+  color: var(--gold-bright);
+  font-size: 14px;
+}
+.s-node[data-cat="music"] { --node-color: #f472b6; }
+
+/* Persistent Floating Mini-Player Pill */
+.mini-player {
+  position: fixed;
+  left: clamp(18px, 3.2vw, 40px);
+  bottom: 72px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+  background: rgba(12, 15, 22, 0.92);
+  box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: fadeIn 0.25s var(--ease) both;
+}
+[data-theme="light"] .mini-player {
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14px 32px -14px rgba(15, 17, 21, 0.25);
+}
+.mp-play,
+.mp-next {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+}
+.mp-play {
+  background: var(--gold);
+  color: #0b0d12;
+}
+.mp-play .icon { width: 13px; height: 13px; }
+.mp-next {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.mp-next:hover { color: var(--text); }
+.mp-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 0 6px;
+  cursor: pointer;
+  max-width: 210px;
+}
+.mp-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-mode {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-line);
+}
+.mp-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.mp-eq i {
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+.mini-player.is-playing .mp-eq i:nth-child(1) { animation: eqBar 0.7s ease-in-out infinite alternate; }
+.mini-player.is-playing .mp-eq i:nth-child(2) { animation: eqBar 0.55s 0.15s ease-in-out infinite alternate; }
+.mini-player.is-playing .mp-eq i:nth-child(3) { animation: eqBar 0.8s 0.3s ease-in-out infinite alternate; }
+@keyframes eqBar { from { height: 3px; } to { height: 12px; } }
+
+/* Inspector Music Deck */
+.music-deck {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--gold-line);
+  background: linear-gradient(155deg, rgba(22, 26, 40, 0.85), rgba(11, 13, 21, 0.92));
+}
+[data-theme="light"] .music-deck {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(242, 244, 249, 0.96));
+}
+.deck-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.deck-track-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-track-artist {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.deck-progress-wrap {
+  margin-top: 14px;
+}
+.deck-seek {
+  width: 100%;
+  height: 5px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+  cursor: pointer;
+}
+[data-theme="light"] .deck-seek { background: rgba(15, 17, 21, 0.12); }
+.deck-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  border: 2px solid #0b0d12;
+  cursor: pointer;
+}
+.deck-times {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 5px;
+}
+.deck-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.deck-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deck-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.deck-btn--main {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #f0dbb0, #cfa967);
+  border-color: #f0dbb0;
+  color: #0b0d12;
+  font-size: 14px;
+}
+.deck-btn:hover { border-color: var(--gold); }
+.deck-vol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.deck-vol input { width: 68px; accent-color: var(--gold); cursor: pointer; }
+
+/* Audio Reactivity Source Bar */
+.react-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.react-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+.react-box-head b {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--gold);
+}
+.react-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.react-mode-btn {
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.react-mode-btn:hover { color: var(--text); border-color: var(--border-strong); }
+.react-mode-btn.is-active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #0b0d12;
+  font-weight: 600;
+}
+
+/* Track List */
+.track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  max-height: 210px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.track-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.track-row:hover { border-color: var(--border-strong); }
+.track-row.is-active {
+  border-color: var(--gold-line);
+  background: var(--gold-soft);
+}
+.track-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.track-no {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--gold);
+  width: 18px;
+  flex: 0 0 auto;
+}
+.track-meta { display: flex; flex-direction: column; min-width: 0; }
+.track-meta b {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-meta small { font-size: 11px; color: var(--text-muted); }
+.track-dur {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex: 0 0 auto;
+}
+
+.local-drop-bar {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+.local-drop-bar .btn { flex: 1; height: 38px; font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .react-trigger span { display: none; }
+  .react-trigger { width: 36px; padding: 0; justify-content: center; }
+  .mini-player { left: 12px; bottom: 68px; }
+}

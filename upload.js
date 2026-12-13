@@ -64,6 +64,7 @@
   var managePhotos = [];
   var busy = false;
   var uid = 0;
+  var stateListeners = [];
 
   /* ---------- 小工具 ---------- */
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -152,7 +153,7 @@
     if (!err) return '出了点问题，再试一次。';
     if (err.status === 401) return 'token 无效或过期了，重新生成一枚再试。';
     if (err.status === 403) return 'GitHub 拒绝了这次操作：token 可能没有 Contents 写权限，或者触发了频率限制。';
-    if (err.status === 404) return '找不到这个仓库，确认 token 的 Repository access 里有 qyx2007fk.github.io。';
+    if (err.status === 404) return '找不到这个仓库，确认 token 的 Repository access 里有 ' + REPO + '。';
     if (err.status === 422) return '仓库刚刚有更新，再试一次就好。';
     if (err instanceof TypeError) return '网络好像断了，或者浏览器拦住了请求。检查网络后再试。';
     return err.message || '出了点问题，再试一次。';
@@ -220,6 +221,7 @@
       els.uploadHint.textContent = '选好照片后，点上传。';
     }
     updateManageUI();
+    notifyConsole();
   }
 
   function verifyToken(silent) {
@@ -786,6 +788,7 @@
     els.manageSelected.textContent = '已选 0 张';
     els.manageDelete.disabled = true;
     updateManageUI();
+    notifyConsole();
   }
 
   function renderManage() {
@@ -829,6 +832,7 @@
     });
 
     updateManageUI();
+    notifyConsole();
   }
 
   function loadManage() {
@@ -978,6 +982,7 @@
       if (cb) cb.checked = true;
     });
     updateManageUI();
+    notifyConsole();
   });
 
   els.manageClear.addEventListener('click', function () {
@@ -989,6 +994,7 @@
       if (cb) cb.checked = false;
     });
     updateManageUI();
+    notifyConsole();
   });
 
   els.manageRefresh.addEventListener('click', function () {
@@ -1003,6 +1009,40 @@
   els.manageDelete.addEventListener('click', deleteSelected);
 
   els.uploadBtn.addEventListener('click', upload);
+
+  function notifyConsole() {
+    if (!stateListeners || !stateListeners.length) return;
+    stateListeners.forEach(function (fn) {
+      try { fn({ token: token, busy: busy }); } catch (e) {}
+    });
+  }
+
+  window.QYX_CONSOLE = {
+    OWNER: OWNER,
+    REPO: REPO,
+    BRANCH: BRANCH,
+    getToken: function () { return token; },
+    isBusy: function () { return busy; },
+    setBusy: function (val) {
+      busy = Boolean(val);
+      updateReady();
+    },
+    focusToken: function () {
+      els.tokenInput.focus();
+      els.tokenInput.scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'center' });
+    },
+    gh: gh,
+    blobToBase64: blobToBase64,
+    utf8ToBase64: utf8ToBase64,
+    decodeBase64Utf8: decodeBase64Utf8,
+    fileStamp: fileStamp,
+    localDate: localDate,
+    messageFor: messageFor,
+    prefersReduced: prefersReduced,
+    onStateChange: function (fn) {
+      if (typeof fn === 'function') stateListeners.push(fn);
+    }
+  };
 
   /* ---------- 初始化 ---------- */
   (function initToken() {

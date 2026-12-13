@@ -4,22 +4,22 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#06070a" />
-<title>QYX — 3D 空间个人站 · 作品、摄影与资源</title>
-<meta name="description" content="qyx 个人空间站点：将互动作品、摄影画廊、精选效率资源与个人档案整合于同一颗实时 3D 交互球体之中。" />
+<title>QYX — 3D 空间个人站 · 作品、摄影与歌单</title>
+<meta name="description" content="qyx 个人空间站点：将互动作品、摄影画廊、个人歌单、音频律动与精选效率资源整合于同一颗实时 3D 交互球体之中。" />
 <meta name="author" content="qyx" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://qyx2007fk.github.io/qyx-orbital/" />
 <meta property="og:site_name" content="QYX" />
 <meta property="og:locale" content="zh_CN" />
 <meta property="og:title" content="QYX — 3D 空间个人站" />
-<meta property="og:description" content="互动作品、摄影存档与精选资源，全部凝聚于一颗可拖拽、可形变的 3D 空间球体。" />
+<meta property="og:description" content="互动作品、摄影存档、个人歌单与音频律动，全部凝聚于一颗可拖拽、可形变的 3D 空间球体。" />
 <meta property="og:image" content="https://qyx2007fk.github.io/qyx-orbital/assets/og-cover.png?v=20261203" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="manifest" href="site.webmanifest" />
 <link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preload" href="assets/tokyo.webp" as="image" />
-<link rel="stylesheet" href="styles.css?v=20261213v6" />
+<link rel="stylesheet" href="styles.css?v=20261213v7" />
 <script>
   document.documentElement.classList.replace('no-js', 'js');
   try {
@@ -36,7 +36,7 @@
 <div class="studio-backdrop" aria-hidden="true"></div>
 <div class="grid-overlay" aria-hidden="true"></div>
 
-<!-- Lightweight Precision Cursor (Desktop fine pointer, zero backdrop-filter) -->
+<!-- Lightweight Precision Cursor -->
 <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
 <div class="cursor-ring" id="cursorRing" aria-hidden="true"><span id="cursorLabel"></span></div>
 
@@ -83,6 +83,14 @@
   <symbol id="i-spark" viewBox="0 0 24 24">
     <path d="M12 2.5c.7 5.1 3.6 8 8.7 8.7-5.1.7-8 3.6-8.7 8.7-.7-5.1-3.6-8-8.7-8.7 5.1-.7 8-3.6 8.7-8.7Z" fill="currentColor"/>
   </symbol>
+  <symbol id="i-music" viewBox="0 0 24 24">
+    <path d="M9 18V6.2l10.5-2v11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="6.5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <circle cx="17" cy="15.8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+  </symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24">
+    <path d="M3 12v0m4-4v8m4-11v14m4-10v6m4-3v0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+  </symbol>
 </svg>
 
 <!-- ───────────────────────── Full-Viewport 3D Sphere Atelier ───────────────────────── -->
@@ -108,6 +116,10 @@
     </div>
 
     <div class="hud-actions">
+      <button class="react-trigger" id="audioReactBtn" type="button" title="让 3D 球体随网页或电脑音频实时跳动">
+        <svg class="icon"><use href="#i-wave"/></svg>
+        <span id="audioReactLabel">音频响应</span>
+      </button>
       <button class="play-trigger" id="playModeBtn" type="button" title="在 3D 球体上玩「星轨捕手」小游戏">
         <svg class="icon"><use href="#i-spark"/></svg>
         <span id="playModeLabel">星轨捕手</span>
@@ -117,7 +129,7 @@
         <span class="cmdk-hint">检索全站节点</span>
         <kbd>⌘K</kbd>
       </button>
-      <button class="icon-btn sound-toggle" id="soundToggle" type="button" aria-label="开启或关闭空间合成音效" title="空间音效：关">
+      <button class="icon-btn sound-toggle" id="soundToggle" type="button" aria-label="开启或关闭交互合成音效" title="交互音效：关">
         <svg class="icon icon-snd-on" hidden><use href="#i-sound-on"/></svg>
         <svg class="icon icon-snd-off"><use href="#i-sound-off"/></svg>
       </button>
@@ -137,7 +149,7 @@
     <div class="rail-header">
       <p class="intro-kicker"><i class="live-dot" aria-hidden="true"></i>QYX · ORBITAL PORTFOLIO</p>
       <h1 class="intro-title">一球之内，<br /><span class="gold-chrome">尽览全部作品。</span></h1>
-      <p class="intro-sub">3 款实时图形作品、88 张摄影存档与 10 项效率资源，全部锚定于中央可交互 3D 球体。</p>
+      <p class="intro-sub">3 款实时图形作品、88 张摄影存档、个人歌单与 10 项效率资源，全部锚定于中央音频律动 3D 球体。</p>
     </div>
 
     <div class="rail-index" id="railIndex" aria-label="精选项目快速定位">
@@ -162,11 +174,16 @@
         <span class="rail-meta"><b>摄影画廊</b><small id="railPhotoMeta">88 张视觉存档</small></span>
         <span class="rail-arrow">↗</span>
       </button>
+      <button class="rail-item" type="button" data-focus-id="playlist">
+        <span class="rail-no">05</span>
+        <span class="rail-meta"><b>我的歌单</b><small id="railMusicMeta">音频律动 · 在线播放</small></span>
+        <span class="rail-arrow">♪</span>
+      </button>
       <div class="rail-foot">
         <div class="explore-meter">
           <div class="explore-row">
             <span>球面探索进度</span>
-            <b id="exploreCount">0 / 16</b>
+            <b id="exploreCount">0 / 17</b>
           </div>
           <div class="explore-bar"><i id="exploreFill"></i></div>
         </div>
@@ -178,7 +195,7 @@
     </div>
   </aside>
 
-  <!-- Mini-Game Floating Scoreboard HUD (Active only in Orbit Catcher mode) -->
+  <!-- Mini-Game Floating Scoreboard HUD -->
   <div class="game-hud" id="gameHud" hidden>
     <div class="game-hud-card">
       <div class="game-stat"><span>SCORE</span><b id="gmScore">0</b></div>
@@ -212,6 +229,20 @@
     <div class="inspector-body" id="insBody"></div>
   </aside>
 
+  <!-- Persistent Floating Mini-Player Pill -->
+  <div class="mini-player" id="miniPlayer" hidden>
+    <button class="mp-play" id="mpPlayBtn" type="button" aria-label="播放或暂停">
+      <svg class="icon icon-mp-play"><use href="#i-play"/></svg>
+      <svg class="icon icon-mp-pause" hidden><use href="#i-pause"/></svg>
+    </button>
+    <button class="mp-info" id="mpOpenPlaylist" type="button" title="打开歌单与音频律动面板">
+      <span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="mp-title" id="mpTitle">未在播放</span>
+      <span class="mp-mode" id="mpMode">AUDIO</span>
+    </button>
+    <button class="mp-next" id="mpNextBtn" type="button" title="下一首" aria-label="下一首">→</button>
+  </div>
+
   <!-- Bottom Floating Control Bar -->
   <footer class="hud-bottom">
     <div class="hud-controls-left">
@@ -233,9 +264,10 @@
     </div>
 
     <nav class="constellation-dock" id="constellationDock" aria-label="按类别聚焦球体节点">
-      <button class="dock-btn is-active" type="button" data-cat="all">全部 <em>16</em></button>
+      <button class="dock-btn is-active" type="button" data-cat="all">全部 <em>17</em></button>
       <button class="dock-btn" type="button" data-cat="work">作品 <em>3</em></button>
       <button class="dock-btn" type="button" data-cat="photo">摄影 <em id="dockPhotoCount">88</em></button>
+      <button class="dock-btn" type="button" data-cat="music">歌单 <em id="dockMusicCount">♪</em></button>
       <button class="dock-btn" type="button" data-cat="tool">资源 <em>10</em></button>
       <button class="dock-btn" type="button" data-cat="profile">关于</button>
       <button class="dock-btn" type="button" data-cat="contact">联系</button>
@@ -243,18 +275,20 @@
 
     <div class="hud-right-meta">
       <span class="hud-guide">双击或按 Space 释放引力波</span>
-      <a class="hud-mini-link" href="upload.html">管理入口</a>
+      <a class="hud-mini-link" href="upload.html#music">上传歌曲 / 照片</a>
     </div>
   </footer>
 
 </div>
+
+<audio id="siteAudio" crossorigin="anonymous" preload="metadata"></audio>
 
 <!-- ───────────────────────── Command Palette (⌘K) ───────────────────────── -->
 <div class="cmdk-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="快捷指令面板" hidden>
   <div class="cmdk-dialog">
     <div class="cmdk-head">
       <svg class="icon"><use href="#i-search"/></svg>
-      <input class="cmdk-input" id="cmdkInput" type="text" placeholder="搜索球体上的任意作品、工具、摄影或指令…" autocomplete="off" spellcheck="false" />
+      <input class="cmdk-input" id="cmdkInput" type="text" placeholder="搜索球体上的任意作品、歌曲、工具或指令…" autocomplete="off" spellcheck="false" />
       <kbd class="cmdk-esc">ESC</kbd>
     </div>
     <div class="cmdk-list" id="cmdkList" role="listbox"></div>
@@ -279,7 +313,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261213v6" defer></script>
-<script src="sphere.js?v=20261213v6" defer></script>
+<script src="app.js?v=20261213v7" defer></script>
+<script src="sphere.js?v=20261213v7" defer></script>
 </body>
 </html>

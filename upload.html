@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#050608" />
 <meta name="robots" content="noindex" />
-<title>照片管理与上传 · QYX</title>
+<title>内容管理与上传（照片 · 歌单） · QYX</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="styles.css?v=20261213v5" />
-<link rel="stylesheet" href="gallery.css?v=20261213v5" />
+<link rel="stylesheet" href="styles.css?v=20261213v7" />
+<link rel="stylesheet" href="gallery.css?v=20261213v7" />
 <script>
   document.documentElement.classList.replace('no-js', 'js');
   try {
@@ -37,6 +37,11 @@
     <path d="M4.2 8.6h3.1l1.5-2.1h6.4l1.5 2.1h3.1a1.6 1.6 0 0 1 1.6 1.6v7.2a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6v-7.2a1.6 1.6 0 0 1 1.6-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
     <circle cx="12" cy="13.4" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
   </symbol>
+  <symbol id="i-music" viewBox="0 0 24 24">
+    <path d="M9 17.5V6.2l11-2.2v11.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="6.5" cy="17.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <circle cx="17.5" cy="15.3" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+  </symbol>
 </svg>
 
 <header class="site-header">
@@ -53,7 +58,8 @@
     </a>
 
     <div class="header-actions" style="margin-left:auto;">
-      <a class="btn btn-glass" href="gallery.html" style="height:36px;padding:0 14px;font-size:12.5px;">返回画廊</a>
+      <a class="btn btn-glass" href="index.html" style="height:36px;padding:0 14px;font-size:12.5px;">返回 3D 球体</a>
+      <a class="btn btn-glass" href="gallery.html" style="height:36px;padding:0 14px;font-size:12.5px;">摄影画廊</a>
       <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换深浅色主题">
         <svg class="icon icon-sun"><use href="#i-sun"/></svg>
         <svg class="icon icon-moon"><use href="#i-moon"/></svg>
@@ -64,10 +70,10 @@
 
 <main id="main" class="upload-main container">
   <header class="upload-hero">
-    <p class="kicker">GALLERY MANAGEMENT</p>
-    <h1>照片上传与管理</h1>
-    <p>单次最多选择 20 张图片，浏览器端自动压缩后提交至 GitHub 仓库并同步更新画廊清单。</p>
-    <p class="upload-privacy">上传的图片将公开展示于摄影画廊，请勿上传涉密或私人照片。</p>
+    <p class="kicker">ORBITAL CONSOLE</p>
+    <h1>内容上传与管理</h1>
+    <p>连接一次 GitHub Token，即可直接在浏览器上传、管理你的<b>个人歌单歌曲</b>（同步至 3D 音频律动球体）与<b>摄影画廊照片</b>。</p>
+    <p class="upload-privacy">上传的文件将提交到公开仓库 <code>qyx-orbital</code> 并展示在站点上，请勿上传涉密或受限文件。</p>
   </header>
 
   <section class="upload-panel" aria-labelledby="tokenTitle">
@@ -78,7 +84,7 @@
       </div>
       <span class="token-state" id="tokenState">未连接</span>
     </div>
-    <p class="panel-desc">请输入仅具备本仓库 Contents 读写权限的 Fine-grained Token。Token 仅保存在当前浏览器本地。</p>
+    <p class="panel-desc">请输入仅具备 <code>qyx-orbital</code> 仓库 Contents 读写权限的 Fine-grained Token。Token 仅保存在当前浏览器本地。</p>
 
     <div class="token-row">
       <input class="field" type="password" id="tokenInput" placeholder="github_pat_..." autocomplete="off" spellcheck="false" aria-label="GitHub token" />
@@ -104,96 +110,198 @@
     </details>
   </section>
 
-  <section class="upload-panel" aria-labelledby="pickTitle">
-    <div class="panel-head">
-      <div>
-        <p class="panel-kicker">STEP 02</p>
-        <h2 id="pickTitle">选择照片</h2>
-      </div>
-      <span class="file-count" id="fileCount">0 / 20</span>
-    </div>
-
-    <button class="dropzone" id="dropzone" type="button">
-      <span class="dz-icon" aria-hidden="true"><svg class="icon"><use href="#i-camera"/></svg></span>
-      <strong>点击选择或拖拽图片至此</strong>
-      <span class="dz-sub">支持电脑端多选及移动端相册上传</span>
-      <span class="dz-formats">JPG / PNG / WebP · 最多 20 张</span>
+  <!-- Console Mode Switcher -->
+  <nav class="console-tabs" role="tablist" aria-label="管理模块切换">
+    <button class="console-tab is-active" id="tabBtnMusic" type="button" role="tab" aria-selected="true" data-console-tab="music">
+      <svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>
+      <span>歌单音乐上传与管理</span>
+      <em class="tab-pill">AUDIO</em>
     </button>
-    <input type="file" id="fileInput" accept="image/*" multiple hidden />
+    <button class="console-tab" id="tabBtnPhotos" type="button" role="tab" aria-selected="false" data-console-tab="photos">
+      <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+      <span>摄影照片上传与管理</span>
+      <em class="tab-pill">GALLERY</em>
+    </button>
+  </nav>
 
-    <div class="preview-grid" id="previewGrid" hidden></div>
-
-    <div class="upload-actions">
-      <button class="btn btn-primary" id="uploadBtn" type="button" disabled>上传到画廊</button>
-      <button class="btn btn-outline" id="clearBtn" type="button" disabled>清空队列</button>
-      <span class="upload-hint" id="uploadHint">请先选择需要上传的照片。</span>
-    </div>
-
-    <div class="upload-progress" id="progressWrap" hidden>
-      <div class="bar" id="progressTrack" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressBar"></i></div>
-      <p id="progressText">准备中…</p>
-    </div>
-
-    <p class="upload-error" id="uploadError" role="alert" hidden></p>
-  </section>
-
-  <section class="upload-success" id="successPanel" role="status" aria-live="polite" hidden>
-    <p class="panel-kicker">COMPLETED</p>
-    <h2>提交成功</h2>
-    <p id="successText">照片已提交至仓库，GitHub Pages 约 1 分钟后自动刷新画廊。</p>
-    <div class="upload-actions">
-      <a class="btn btn-primary" id="successLink" href="gallery.html">前往摄影画廊</a>
-      <button class="btn btn-outline" id="againBtn" type="button">继续上传</button>
-    </div>
-  </section>
-
-  <section class="upload-panel manage-panel" id="manage" aria-labelledby="manageTitle">
-    <div class="panel-head">
-      <div>
-        <p class="panel-kicker">STEP 03</p>
-        <h2 id="manageTitle">管理已上传照片</h2>
-      </div>
-      <span class="file-count" id="manageCount">—</span>
-    </div>
-    <p class="panel-desc">批量选择并移除画廊与仓库中不需要的照片文件。</p>
-
-    <div class="manage-locked" id="manageLocked">
-      <p>完成上方 GitHub Token 验证后即可载入完整照片列表。</p>
-      <button class="btn btn-outline" id="manageConnect" type="button">前往验证 Token</button>
-    </div>
-
-    <div class="manage-body" id="manageBody" hidden>
-      <div class="manage-toolbar">
-        <div class="manage-toolbar-left">
-          <button class="text-btn" id="manageSelectAll" type="button">全选</button>
-          <button class="text-btn" id="manageClear" type="button">取消选择</button>
-          <button class="text-btn" id="manageRefresh" type="button">刷新列表</button>
+  <!-- ==================== MUSIC MODULE ==================== -->
+  <div class="console-pane" id="music" data-pane="music">
+    <section class="upload-panel" aria-labelledby="musicPickTitle">
+      <div class="panel-head">
+        <div>
+          <p class="panel-kicker">STEP 02 · PLAYLIST</p>
+          <h2 id="musicPickTitle">上传歌曲到我的歌单</h2>
         </div>
-        <span class="manage-selected" id="manageSelected">已选 0 张</span>
+        <span class="file-count" id="musicFileCount">0 / 10</span>
       </div>
-      <div class="manage-grid" id="manageGrid"></div>
-      <p class="manage-empty" id="manageEmpty" hidden>画廊中暂无照片。</p>
-      <p class="manage-error" id="manageError" role="alert" hidden></p>
-      <div class="upload-actions manage-actions">
-        <button class="btn btn-danger" id="manageDelete" type="button" disabled>删除所选</button>
-        <span class="upload-hint" id="manageHint">勾选照片后可执行删除操作。</span>
+      <p class="panel-desc">上传后会自动写入 <code>music/index.json</code>，回到首页点击「我的歌单」节点即可播放并驱动 3D 球体实时频谱律动。</p>
+
+      <button class="dropzone" id="musicDropzone" type="button">
+        <span class="dz-icon" aria-hidden="true"><svg class="icon"><use href="#i-music"/></svg></span>
+        <strong>点击选择或拖拽音频文件至此</strong>
+        <span class="dz-sub">自动识别歌名、歌手与时长，支持上传前试听与编辑</span>
+        <span class="dz-formats">MP3 / M4A / WAV / OGG / FLAC · 单首 ≤ 20MB · 单次最多 10 首</span>
+      </button>
+      <input type="file" id="musicInput" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden />
+
+      <div class="music-queue" id="musicQueue" hidden></div>
+
+      <div class="upload-actions">
+        <button class="btn btn-primary" id="musicUploadBtn" type="button" disabled>上传到歌单</button>
+        <button class="btn btn-outline" id="musicClearBtn" type="button" disabled>清空队列</button>
+        <span class="upload-hint" id="musicHint">请先选择需要上传的歌曲。</span>
       </div>
-      <p class="manage-status" id="manageStatus" role="status"></p>
-    </div>
-  </section>
+
+      <div class="upload-progress" id="musicProgressWrap" hidden>
+        <div class="bar" id="musicProgressTrack" role="progressbar" aria-label="歌曲上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="musicProgressBar"></i></div>
+        <p id="musicProgressText">准备中…</p>
+      </div>
+
+      <p class="upload-error" id="musicError" role="alert" hidden></p>
+    </section>
+
+    <section class="upload-success" id="musicSuccessPanel" role="status" aria-live="polite" hidden>
+      <p class="panel-kicker">COMPLETED</p>
+      <h2>歌曲已同步至歌单</h2>
+      <p id="musicSuccessText">歌曲已提交至仓库，GitHub Pages 约 1 分钟后自动刷新在线歌单。</p>
+      <div class="upload-actions">
+        <a class="btn btn-primary" id="musicSuccessLink" href="index.html">返回 3D 球体播放 ♪</a>
+        <button class="btn btn-outline" id="musicAgainBtn" type="button">继续上传歌曲</button>
+      </div>
+    </section>
+
+    <section class="upload-panel manage-panel" id="musicManage" aria-labelledby="musicManageTitle">
+      <div class="panel-head">
+        <div>
+          <p class="panel-kicker">STEP 03 · TRACKLIST</p>
+          <h2 id="musicManageTitle">管理已上传歌曲</h2>
+        </div>
+        <span class="file-count" id="musicManageCount">—</span>
+      </div>
+      <p class="panel-desc">试听当前线上歌单曲目，或批量勾选并从仓库移除不需要的歌曲。</p>
+
+      <div class="manage-locked" id="musicManageLocked">
+        <p>完成上方 GitHub Token 验证后即可载入线上歌单列表。</p>
+        <button class="btn btn-outline" id="musicManageConnect" type="button">前往验证 Token</button>
+      </div>
+
+      <div class="manage-body" id="musicManageBody" hidden>
+        <div class="manage-toolbar">
+          <div class="manage-toolbar-left">
+            <button class="text-btn" id="musicManageSelectAll" type="button">全选</button>
+            <button class="text-btn" id="musicManageClear" type="button">取消选择</button>
+            <button class="text-btn" id="musicManageRefresh" type="button">刷新歌单</button>
+          </div>
+          <span class="manage-selected" id="musicManageSelected">已选 0 首</span>
+        </div>
+        <div class="music-manage-list" id="musicManageList"></div>
+        <p class="manage-empty" id="musicManageEmpty" hidden>线上歌单中暂无上传歌曲，快来上方添加第一首吧。</p>
+        <p class="manage-error" id="musicManageError" role="alert" hidden></p>
+        <div class="upload-actions manage-actions">
+          <button class="btn btn-danger" id="musicManageDelete" type="button" disabled>删除所选歌曲</button>
+          <span class="upload-hint" id="musicManageHint">勾选歌曲后可执行删除操作。</span>
+        </div>
+        <p class="manage-status" id="musicManageStatus" role="status"></p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== PHOTO MODULE ==================== -->
+  <div class="console-pane" id="photos" data-pane="photos" hidden>
+    <section class="upload-panel" aria-labelledby="pickTitle">
+      <div class="panel-head">
+        <div>
+          <p class="panel-kicker">STEP 02 · PHOTOGRAPHY</p>
+          <h2 id="pickTitle">选择照片</h2>
+        </div>
+        <span class="file-count" id="fileCount">0 / 20</span>
+      </div>
+
+      <button class="dropzone" id="dropzone" type="button">
+        <span class="dz-icon" aria-hidden="true"><svg class="icon"><use href="#i-camera"/></svg></span>
+        <strong>点击选择或拖拽图片至此</strong>
+        <span class="dz-sub">支持电脑端多选及移动端相册上传，浏览器端自动无损缩放优化</span>
+        <span class="dz-formats">JPG / PNG / WebP · 最多 20 张</span>
+      </button>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden />
+
+      <div class="preview-grid" id="previewGrid" hidden></div>
+
+      <div class="upload-actions">
+        <button class="btn btn-primary" id="uploadBtn" type="button" disabled>上传到画廊</button>
+        <button class="btn btn-outline" id="clearBtn" type="button" disabled>清空队列</button>
+        <span class="upload-hint" id="uploadHint">请先选择需要上传的照片。</span>
+      </div>
+
+      <div class="upload-progress" id="progressWrap" hidden>
+        <div class="bar" id="progressTrack" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressBar"></i></div>
+        <p id="progressText">准备中…</p>
+      </div>
+
+      <p class="upload-error" id="uploadError" role="alert" hidden></p>
+    </section>
+
+    <section class="upload-success" id="successPanel" role="status" aria-live="polite" hidden>
+      <p class="panel-kicker">COMPLETED</p>
+      <h2>提交成功</h2>
+      <p id="successText">照片已提交至仓库，GitHub Pages 约 1 分钟后自动刷新画廊。</p>
+      <div class="upload-actions">
+        <a class="btn btn-primary" id="successLink" href="gallery.html">前往摄影画廊</a>
+        <button class="btn btn-outline" id="againBtn" type="button">继续上传</button>
+      </div>
+    </section>
+
+    <section class="upload-panel manage-panel" id="manage" aria-labelledby="manageTitle">
+      <div class="panel-head">
+        <div>
+          <p class="panel-kicker">STEP 03 · ARCHIVE</p>
+          <h2 id="manageTitle">管理已上传照片</h2>
+        </div>
+        <span class="file-count" id="manageCount">—</span>
+      </div>
+      <p class="panel-desc">批量选择并移除画廊与仓库中不需要的照片文件。</p>
+
+      <div class="manage-locked" id="manageLocked">
+        <p>完成上方 GitHub Token 验证后即可载入完整照片列表。</p>
+        <button class="btn btn-outline" id="manageConnect" type="button">前往验证 Token</button>
+      </div>
+
+      <div class="manage-body" id="manageBody" hidden>
+        <div class="manage-toolbar">
+          <div class="manage-toolbar-left">
+            <button class="text-btn" id="manageSelectAll" type="button">全选</button>
+            <button class="text-btn" id="manageClear" type="button">取消选择</button>
+            <button class="text-btn" id="manageRefresh" type="button">刷新列表</button>
+          </div>
+          <span class="manage-selected" id="manageSelected">已选 0 张</span>
+        </div>
+        <div class="manage-grid" id="manageGrid"></div>
+        <p class="manage-empty" id="manageEmpty" hidden>画廊中暂无照片。</p>
+        <p class="manage-error" id="manageError" role="alert" hidden></p>
+        <div class="upload-actions manage-actions">
+          <button class="btn btn-danger" id="manageDelete" type="button" disabled>删除所选</button>
+          <span class="upload-hint" id="manageHint">勾选照片后可执行删除操作。</span>
+        </div>
+        <p class="manage-status" id="manageStatus" role="status"></p>
+      </div>
+    </section>
+  </div>
 </main>
+
+<audio id="consolePreviewAudio" preload="none"></audio>
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <p>© 2026 QYX. Gallery Console.</p>
+    <p>© 2026 QYX. Orbital Content Console.</p>
     <div class="footer-links">
-      <a href="index.html">首页</a>
+      <a href="index.html">3D 首页</a>
       <a href="gallery.html">摄影画廊</a>
     </div>
   </div>
 </footer>
 
-<script src="app.js?v=20261213v5" defer></script>
-<script src="upload.js" defer></script>
+<script src="app.js?v=20261213v7" defer></script>
+<script src="upload.js?v=20261213v7" defer></script>
+<script src="music-upload.js?v=20261213v7" defer></script>
 </body>
 </html>

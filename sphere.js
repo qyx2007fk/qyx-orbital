@@ -1,7 +1,7 @@
 /* ============================================================
-   QYX — High-FPS Interactive 3D Sphere Atelier & Playground
-   4 Morphing Models · Gravity Pulse · Web Audio Synth ·
-   Spectrum Skins · Exploration Warp · Orbit Catcher Mini-Game
+   QYX — High-FPS Audio-Reactive 3D Sphere Atelier & Playground
+   17 Live Nodes · Playlist Player · Web/System/Mic Audio FFT ·
+   64-Bar Circular Spectrum · 4 Morphing Models · Orbit Catcher
    ============================================================ */
 (function () {
   'use strict';
@@ -26,6 +26,8 @@
   var zoomOutBtn = document.getElementById('zoomOut');
   var telemetryEl = document.getElementById('telemetryReadout');
   var soundToggle = document.getElementById('soundToggle');
+  var audioReactBtn = document.getElementById('audioReactBtn');
+  var audioReactLabel = document.getElementById('audioReactLabel');
   var playModeBtn = document.getElementById('playModeBtn');
   var playModeLabel = document.getElementById('playModeLabel');
   var warpBtn = document.getElementById('warpBtn');
@@ -34,6 +36,15 @@
   var dockBtns = Array.prototype.slice.call(document.querySelectorAll('.dock-btn[data-cat]'));
   var railBtns = Array.prototype.slice.call(document.querySelectorAll('.rail-item[data-focus-id]'));
   var brandReset = document.getElementById('brandReset');
+
+  // Audio & Mini-Player elements
+  var audioEl = document.getElementById('siteAudio');
+  var miniPlayer = document.getElementById('miniPlayer');
+  var mpPlayBtn = document.getElementById('mpPlayBtn');
+  var mpNextBtn = document.getElementById('mpNextBtn');
+  var mpOpenPlaylist = document.getElementById('mpOpenPlaylist');
+  var mpTitle = document.getElementById('mpTitle');
+  var mpMode = document.getElementById('mpMode');
 
   // Mini-game HUD elements
   var gameHud = document.getElementById('gameHud');
@@ -49,10 +60,24 @@
   var root = document.documentElement;
 
   /* ---------------------------------------------------------
-     0. Web Audio Spatial Pentatonic Synthesizer (Zero Files!)
+     0. Web Audio Context, Real-Time FFT Analyser & Synth Engine
      --------------------------------------------------------- */
   var soundEnabled = false;
   var audioCtx = null;
+  var analyser = null;
+  var freqData = new Uint8Array(128);
+  var mediaElSource = null;
+  var extStream = null;
+  var extSource = null;
+  var reactMode = 'web'; // 'web' | 'system' | 'mic' | 'off'
+
+  // Pre-computed audio energy scalars (updated once per frame)
+  var audioBass = 0;
+  var audioMid = 0;
+  var audioHigh = 0;
+  var prevBass = 0;
+  var lastBeatAt = 0;
+
   var PENTATONIC = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
 
   function ensureAudio() {
@@ -60,11 +85,137 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
     }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(function () {});
+    }
+    if (audioCtx && !analyser) {
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.78;
+    }
+    return audioCtx;
   }
 
-  function playTone(freq, dur, vol, type) {
-    if (!soundEnabled) return;
+  function connectAudioElement() {
+    ensureAudio();
+    if (!audioCtx || !analyser || !audioEl || mediaElSource) return;
+    try {
+      mediaElSource = audioCtx.createMediaElementSource(audioEl);
+      mediaElSource.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    } catch (e) {}
+  }
+
+  function stopExternalCapture() {
+    if (extSource) {
+      try { extSource.disconnect(); } catch (e) {}
+      extSource = null;
+    }
+    if (extStream) {
+      extStream.getTracks().forEach(function (t) { t.stop(); });
+      extStream = null;
+    }
+  }
+
+  function setReactMode(mode) {
+    if (mode === 'off') {
+      stopExternalCapture();
+      reactMode = 'off';
+      syncReactUI();
+      if (window.QYX) window.QYX.toast('已关闭球体音频响应');
+      return;
+    }
+    if (mode === 'web') {
+      stopExternalCapture();
+      connectAudioElement();
+      reactMode = 'web';
+      syncReactUI();
+      if (window.QYX) window.QYX.toast('✦ 球体已绑定：网页歌单音频');
+      return;
+    }
+    if (mode === 'system') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        if (window.QYX) window.QYX.toast('当前浏览器不支持捕获标签页/系统音频，请改用「麦克风拾音」');
+        return;
+      }
+      ensureAudio();
+      navigator.mediaDevices.getDisplayMedia({
+        video: { width: 1, height: 1, frameRate: 1 },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      }).then(function (stream) {
+        var audioTracks = stream.getAudioTracks();
+        // Stop dummy video track cleanly if possible, keep audio alive
+        stream.getVideoTracks().forEach(function (vt) { vt.stop(); });
+        if (!audioTracks.length) {
+          if (window.QYX) window.QYX.toast('未勾选「分享音频」，请重新选择并勾选共享音频');
+          return;
+        }
+        stopExternalCapture();
+        extStream = new MediaStream(audioTracks);
+        extSource = audioCtx.createMediaStreamSource(extStream);
+        // Connect ONLY to analyser (NOT destination, to avoid audio echo!)
+        extSource.connect(analyser);
+        audioTracks[0].addEventListener('ended', function () {
+          if (reactMode === 'system') { reactMode = 'web'; syncReactUI(); }
+        });
+        reactMode = 'system';
+        syncReactUI();
+        if (window.QYX) window.QYX.toast('✦ 已接入电脑 / 标签页音频，球体将随音乐实时跳动！');
+      }).catch(function () {
+        if (window.QYX) window.QYX.toast('已取消捕获电脑音频');
+      });
+      return;
+    }
+    if (mode === 'mic') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (window.QYX) window.QYX.toast('当前环境不支持麦克风权限');
+        return;
+      }
+      ensureAudio();
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+        .then(function (stream) {
+          stopExternalCapture();
+          extStream = stream;
+          extSource = audioCtx.createMediaStreamSource(stream);
+          extSource.connect(analyser);
+          reactMode = 'mic';
+          syncReactUI();
+          if (window.QYX) window.QYX.toast('✦ 已开启麦克风环境拾音，播放电脑外放音乐即可律动！');
+        }).catch(function () {
+          if (window.QYX) window.QYX.toast('麦克风权限未授予');
+        });
+    }
+  }
+
+  function syncReactUI() {
+    var live = (reactMode === 'system' || reactMode === 'mic' || (reactMode === 'web' && isTrackPlaying()));
+    if (audioReactBtn) audioReactBtn.classList.toggle('is-live', live);
+    if (audioReactLabel) {
+      audioReactLabel.textContent = reactMode === 'system' ? '系统律动' :
+        reactMode === 'mic' ? '拾音律动' :
+        reactMode === 'off' ? '律动已关' : (isTrackPlaying() ? '网页律动' : '音频响应');
+    }
+    if (mpMode) {
+      mpMode.textContent = reactMode === 'system' ? 'SYS' : reactMode === 'mic' ? 'MIC' : 'WEB';
+    }
+    if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+      var btns = insBody.querySelectorAll('.react-mode-btn');
+      btns.forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-react') === reactMode); });
+      var st = document.getElementById('reactStateBadge');
+      if (st) st.textContent = reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY';
+    }
+  }
+
+  if (audioReactBtn) {
+    audioReactBtn.addEventListener('click', function () {
+      var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
+      if (plNode) selectNode(plNode.idx);
+    });
+  }
+
+  // Interactive UI Chime Synth
+  function playTone(freq, dur, vol, type, toAnalyser) {
+    if (!soundEnabled && !toAnalyser) return;
     ensureAudio();
     if (!audioCtx) return;
     try {
@@ -77,16 +228,21 @@
       gain.gain.exponentialRampToValueAtTime(vol || 0.06, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + (dur || 0.36));
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      if (toAnalyser && analyser) {
+        gain.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      } else {
+        gain.connect(audioCtx.destination);
+      }
       osc.start(now);
-      osc.stop(now + (dur || 0.36) + 0.02);
+      osc.stop(now + (dur || 0.36) + 0.03);
     } catch (e) {}
   }
 
   function playNoteIdx(idx, vol) {
     var f = PENTATONIC[Math.abs(idx) % PENTATONIC.length];
-    playTone(f, 0.42, vol || 0.055, 'sine');
-    playTone(f * 2, 0.22, (vol || 0.055) * 0.25, 'triangle');
+    playTone(f, 0.42, vol || 0.055, 'sine', false);
+    playTone(f * 2, 0.22, (vol || 0.055) * 0.25, 'triangle', false);
   }
 
   function playPulseSound() {
@@ -121,7 +277,7 @@
     soundEnabled = on;
     if (soundToggle) {
       soundToggle.classList.toggle('is-on', on);
-      soundToggle.title = on ? '空间音效：开' : '空间音效：关';
+      soundToggle.title = on ? '交互音效：开' : '交互音效：关';
       var onI = soundToggle.querySelector('.icon-snd-on');
       var offI = soundToggle.querySelector('.icon-snd-off');
       if (onI) onI.hidden = !on;
@@ -130,15 +286,258 @@
     if (on) {
       ensureAudio();
       playChordSweep();
-      if (window.QYX) window.QYX.toast('♪ 空间合成音效已开启 — 悬停/点击节点可弹奏音阶');
-    } else if (window.QYX) {
-      window.QYX.toast('空间音效已静音');
+      if (window.QYX) window.QYX.toast('♪ 交互合成音效已开启');
+    }
+  }
+  if (soundToggle) soundToggle.addEventListener('click', function () { setSound(!soundEnabled); });
+
+  /* ---------------------------------------------------------
+     0.5 Playlist & Built-in Generative Demo Track Engine
+     --------------------------------------------------------- */
+  var DEMO_TRACK = {
+    id: '__demo__',
+    title: 'Orbital Pulse (内置电子演示曲)',
+    artist: 'QYX Web Audio Synth',
+    duration: '∞',
+    isDemo: true
+  };
+  var playlist = [DEMO_TRACK];
+  var currentTrackIdx = 0;
+  var demoPlaying = false;
+  var demoTimer = 0;
+  var demoStep = 0;
+  var masterVol = 0.78;
+
+  if (audioEl) audioEl.volume = masterVol;
+
+  function isTrackPlaying() {
+    return demoPlaying || (audioEl && !audioEl.paused && !audioEl.ended && !!audioEl.src);
+  }
+
+  function stopDemoTrack() {
+    demoPlaying = false;
+    window.clearInterval(demoTimer);
+    demoTimer = 0;
+  }
+
+  function startDemoTrack() {
+    if (audioEl) audioEl.pause();
+    ensureAudio();
+    if (!audioCtx || !analyser) return;
+    stopDemoTrack();
+    demoPlaying = true;
+    demoStep = 0;
+    var bassSeq = [73.42, 73.42, 82.41, 98.0, 110.0, 98.0, 82.41, 65.41];
+    var arpSeq = [293.66, 369.99, 440.0, 587.33, 493.88, 440.0, 369.99, 329.63];
+
+    function stepBeat() {
+      if (!demoPlaying || !audioCtx || !analyser) return;
+      var now = audioCtx.currentTime;
+      var step = demoStep++;
+
+      // Punchy Sub Kick on beats 0, 4, 8, 12
+      if (step % 4 === 0) {
+        var ko = audioCtx.createOscillator();
+        var kg = audioCtx.createGain();
+        ko.type = 'sine';
+        ko.frequency.setValueAtTime(145, now);
+        ko.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+        kg.gain.setValueAtTime(0.001, now);
+        kg.gain.exponentialRampToValueAtTime(0.45 * masterVol, now + 0.01);
+        kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        ko.connect(kg);
+        kg.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        ko.start(now);
+        ko.stop(now + 0.3);
+      }
+
+      // Warm Sub Bass Line
+      if (step % 2 === 0) {
+        var bf = bassSeq[(step >> 2) % bassSeq.length];
+        var bo = audioCtx.createOscillator();
+        var bg = audioCtx.createGain();
+        bo.type = 'triangle';
+        bo.frequency.setValueAtTime(bf, now);
+        bg.gain.setValueAtTime(0.001, now);
+        bg.gain.exponentialRampToValueAtTime(0.18 * masterVol, now + 0.02);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+        bo.connect(bg);
+        bg.connect(analyser);
+        bo.start(now);
+        bo.stop(now + 0.27);
+      }
+
+      // Crisp Glass Arpeggio
+      var af = arpSeq[step % arpSeq.length] * (step % 16 >= 8 ? 1.5 : 1);
+      var ao = audioCtx.createOscillator();
+      var ag = audioCtx.createGain();
+      ao.type = 'sine';
+      ao.frequency.setValueAtTime(af, now);
+      ag.gain.setValueAtTime(0.001, now);
+      ag.gain.exponentialRampToValueAtTime(0.11 * masterVol, now + 0.01);
+      ag.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      ao.connect(ag);
+      ag.connect(analyser);
+      ao.start(now);
+      ao.stop(now + 0.24);
+    }
+
+    stepBeat();
+    demoTimer = window.setInterval(stepBeat, 134); // ~112 BPM 16th/8th groove
+    syncPlayerUI();
+  }
+
+  function formatSec(sec) {
+    if (!isFinite(sec) || sec < 0) return '00:00';
+    var m = Math.floor(sec / 60);
+    var s = Math.floor(sec % 60);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function playTrackAt(index) {
+    if (!playlist.length) return;
+    currentTrackIdx = (index + playlist.length) % playlist.length;
+    var track = playlist[currentTrackIdx];
+    if (track.isDemo) {
+      startDemoTrack();
+    } else {
+      stopDemoTrack();
+      connectAudioElement();
+      var src = track.localUrl || ('music/' + encodeURIComponent(track.file));
+      if (audioEl.getAttribute('data-src') !== src) {
+        audioEl.setAttribute('data-src', src);
+        audioEl.src = src;
+      }
+      audioEl.play().catch(function () {
+        if (window.QYX) window.QYX.toast('播放失败，请检查音频文件格式');
+      });
+    }
+    syncPlayerUI();
+  }
+
+  function togglePlayPause() {
+    var track = playlist[currentTrackIdx];
+    if (!track) return;
+    if (track.isDemo) {
+      if (demoPlaying) { stopDemoTrack(); syncPlayerUI(); }
+      else startDemoTrack();
+    } else {
+      if (!audioEl.src) { playTrackAt(currentTrackIdx); return; }
+      connectAudioElement();
+      if (audioEl.paused) audioEl.play().catch(function () {});
+      else audioEl.pause();
+      syncPlayerUI();
     }
   }
 
-  if (soundToggle) {
-    soundToggle.addEventListener('click', function () { setSound(!soundEnabled); });
+  function syncPlayerUI() {
+    var playing = isTrackPlaying();
+    var track = playlist[currentTrackIdx] || DEMO_TRACK;
+
+    if (miniPlayer) {
+      miniPlayer.hidden = !playing && reactMode !== 'system' && reactMode !== 'mic';
+      miniPlayer.classList.toggle('is-playing', playing);
+    }
+    if (mpTitle) mpTitle.textContent = track.title;
+    if (mpPlayBtn) {
+      var ip = mpPlayBtn.querySelector('.icon-mp-play');
+      var pa = mpPlayBtn.querySelector('.icon-mp-pause');
+      if (ip) ip.hidden = playing;
+      if (pa) pa.hidden = !playing;
+    }
+
+    var deckBtn = document.getElementById('deckPlayBtn');
+    if (deckBtn) deckBtn.textContent = playing ? '❚❚' : '▶';
+    var dn = document.getElementById('deckTrackName');
+    var da = document.getElementById('deckTrackArtist');
+    if (dn) dn.textContent = track.title;
+    if (da) da.textContent = track.artist || 'QYX Playlist';
+    insBody.querySelectorAll('.track-row').forEach(function (row) {
+      row.classList.toggle('is-active', Number(row.getAttribute('data-tidx')) === currentTrackIdx);
+    });
+
+    syncReactUI();
   }
+
+  if (audioEl) {
+    audioEl.addEventListener('play', syncPlayerUI);
+    audioEl.addEventListener('pause', syncPlayerUI);
+    audioEl.addEventListener('ended', function () { playTrackAt(currentTrackIdx + 1); });
+    audioEl.addEventListener('timeupdate', function () {
+      var seek = document.getElementById('deckSeek');
+      var curEl = document.getElementById('deckCurTime');
+      var durEl = document.getElementById('deckDurTime');
+      if (seek && isFinite(audioEl.duration) && audioEl.duration > 0) {
+        seek.value = String((audioEl.currentTime / audioEl.duration) * 100);
+      }
+      if (curEl) curEl.textContent = formatSec(audioEl.currentTime);
+      if (durEl) durEl.textContent = formatSec(audioEl.duration);
+    });
+  }
+
+  if (mpPlayBtn) mpPlayBtn.addEventListener('click', togglePlayPause);
+  if (mpNextBtn) mpNextBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1); });
+  if (mpOpenPlaylist) {
+    mpOpenPlaylist.addEventListener('click', function () {
+      var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
+      if (plNode) selectNode(plNode.idx);
+    });
+  }
+
+  function addLocalAudioFiles(fileList) {
+    var added = 0;
+    Array.prototype.slice.call(fileList || []).forEach(function (file) {
+      var isAud = file && ((file.type && file.type.indexOf('audio/') === 0) || /\.(mp3|m4a|wav|ogg|flac|aac|webm)$/i.test(file.name || ''));
+      if (!isAud) return;
+      var cleanName = file.name.replace(/\.[^.]+$/, '');
+      playlist.push({
+        id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: cleanName,
+        artist: '本地音频',
+        duration: 'LOCAL',
+        localUrl: URL.createObjectURL(file)
+      });
+      added++;
+    });
+    if (added > 0) {
+      updateMusicCounts();
+      if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+        renderInspector(nodes[activeNodeIdx]);
+      }
+      playTrackAt(playlist.length - added);
+      if (window.QYX) window.QYX.toast('♪ 已载入 ' + added + ' 首本地音频并开始律动播放');
+    }
+  }
+
+  function updateMusicCounts() {
+    var realCount = playlist.filter(function (t) { return !t.isDemo; }).length;
+    var dockM = document.getElementById('dockMusicCount');
+    var railM = document.getElementById('railMusicMeta');
+    if (dockM) dockM.textContent = realCount > 0 ? String(realCount) : '♪';
+    if (railM) railM.textContent = realCount > 0 ? (realCount + ' 首歌曲 · 音频律动') : '音频律动 · 可上传歌曲';
+    var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
+    if (plNode && plNode.el) {
+      var sub = plNode.el.querySelector('.s-node-sub');
+      if (sub) sub.textContent = realCount > 0 ? (realCount + ' TRACKS') : 'AUDIO REACTIVE';
+    }
+  }
+
+  // Fetch uploaded tracks from music/index.json
+  fetch('music/index.json?v=' + Math.floor(Date.now() / 60000))
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      var tracks = (data && Array.isArray(data.tracks)) ? data.tracks.filter(function (t) { return t && t.file; }) : [];
+      if (tracks.length) {
+        playlist = tracks.concat([DEMO_TRACK]);
+        currentTrackIdx = 0;
+        updateMusicCounts();
+        if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+          renderInspector(nodes[activeNodeIdx]);
+        }
+      }
+    })
+    .catch(function () {});
 
   /* ---------------------------------------------------------
      1. 4 Real-Time Spectrum Palettes
@@ -163,7 +562,7 @@
       paletteSwatch.style.background = p.primary;
       paletteSwatch.style.boxShadow = '0 0 8px ' + p.primary;
     }
-    orbCacheRadius = 0; // force instant orb rebuild
+    orbCacheRadius = 0;
   }
 
   if (paletteBtn) {
@@ -175,7 +574,7 @@
   }
 
   /* ---------------------------------------------------------
-     2. Complete 16-Node Content Graph
+     2. Complete 17-Node Content Graph (Now Including Playlist!)
      --------------------------------------------------------- */
   var ITEMS = [
     {
@@ -207,6 +606,11 @@
       kicker: 'VISUAL ARCHIVE', label: '摄影画廊', sub: '88 FRAMES', en: 'PHOTOGRAPHY ARCHIVE',
       cover: '',
       desc: '按时间整理的随手拍与精选瞬间。点击下方缩略图可立即全屏查看，或进入独立画廊页面进行多列瀑布流与排序浏览。'
+    },
+    {
+      id: 'playlist', cat: 'music', tier: 'hero', isMusic: true,
+      kicker: 'AUDIO / PLAYLIST & VISUALIZER', label: '我的歌单', sub: 'AUDIO REACTIVE', en: 'QYX AUDIO DECK',
+      desc: '在线播放你上传的歌曲，或直接接入电脑 / 麦克风音频，驱动 3D 球体与环形频谱随节奏实时跳动。'
     },
     {
       id: 'about', cat: 'profile', tier: 'anchor', monogram: 'Q',
@@ -252,7 +656,6 @@
   var golden = Math.PI * (3 - Math.sqrt(5));
   for (var i = 0; i < MESH_COUNT; i++) {
     var i3 = i * 3;
-    // 0: Fibonacci Geodesic Sphere
     var y = 1 - (i / (MESH_COUNT - 1)) * 2;
     var r = Math.sqrt(Math.max(0, 1 - y * y));
     var th = golden * i;
@@ -260,7 +663,6 @@
     meshT[0][i3] = sx; meshT[0][i3 + 1] = sy; meshT[0][i3 + 2] = sz;
     meshC[i3] = sx; meshC[i3 + 1] = sy; meshC[i3 + 2] = sz;
 
-    // 1: Torus
     var ring = Math.floor(i / 8), seg = i % 8;
     var u = (ring / 21) * Math.PI * 2;
     var v = (seg / 8) * Math.PI * 2;
@@ -268,7 +670,6 @@
     meshT[1][i3 + 1] = 0.34 * Math.sin(v) * 1.15;
     meshT[1][i3 + 2] = (0.88 + 0.34 * Math.cos(v)) * Math.sin(u);
 
-    // 2: Double Helix
     var strand = (i & 1) === 0 ? 0 : Math.PI;
     var ht = (i / (MESH_COUNT - 1)) * 2 - 1;
     var ha = ht * Math.PI * 2.8 + strand;
@@ -277,7 +678,6 @@
     meshT[2][i3 + 1] = ht * 1.06;
     meshT[2][i3 + 2] = Math.sin(ha) * hr;
 
-    // 3: 3-Arm Spiral Galaxy Disk
     var arm = i % 3;
     var gr = 0.14 + Math.pow(i / MESH_COUNT, 0.72) * 1.18;
     var ga = gr * 3.8 + (arm * Math.PI * 2) / 3 + ((i % 7) - 3) * 0.06;
@@ -310,14 +710,14 @@
     bgStars[si * 3 + 2] = 0.4 + Math.random() * 0.9;
   }
 
-  // Node 3D Coordinates across all 4 Formations
   var NODE_PRESETS = [
-    [0.02, 0.08, 1.05],
-    [-0.76, 0.3, 0.64],
-    [0.74, 0.24, 0.66],
-    [0.05, 0.78, 0.65],
-    [-0.48, -0.58, 0.7],
-    [0.5, -0.54, 0.72]
+    [0.02, 0.08, 1.05],     // 0: 东京漫步
+    [-0.76, 0.3, 0.64],     // 1: 零号实验区
+    [0.74, 0.24, 0.66],     // 2: 卡通大乱斗
+    [0.05, 0.78, 0.65],     // 3: 摄影画廊
+    [0.0, -0.68, 0.76],     // 4: 我的歌单 (front lower centerpiece!)
+    [-0.68, -0.46, 0.6],    // 5: 关于 qyx
+    [0.68, -0.44, 0.6]      // 6: 保持联系
   ];
 
   var nodes = ITEMS.map(function (item, idx) {
@@ -339,12 +739,11 @@
     var tp = [(0.94 + 0.38 * Math.cos(tv)) * Math.cos(tu), 0.38 * Math.sin(tv) * 1.25, (0.94 + 0.38 * Math.cos(tv)) * Math.sin(tu)];
 
     var ht = (idx / (ITEMS.length - 1)) * 1.82 - 0.91;
-    var ha = idx * 0.78;
+    var ha = idx * 0.74;
     var hp = [Math.cos(ha) * 0.88, ht, Math.sin(ha) * 0.88];
 
-    // 3: Galaxy arm spiral positions
     var gArm = idx % 3;
-    var gRad = 0.35 + (idx / ITEMS.length) * 0.92;
+    var gRad = 0.34 + (idx / ITEMS.length) * 0.92;
     var gAng = gRad * 3.4 + (gArm * Math.PI * 2) / 3;
     var gp = [Math.cos(gAng) * gRad, ((idx % 3) - 1) * 0.14, Math.sin(gAng) * gRad];
 
@@ -381,10 +780,9 @@
     exploredSet[id] = true;
     try { localStorage.setItem('qyx-explored', JSON.stringify(Object.keys(exploredSet))); } catch (e) {}
     updateExploreUI();
-    var c = Object.keys(exploredSet).length;
-    if (c === nodes.length && window.QYX) {
+    if (Object.keys(exploredSet).length === nodes.length && window.QYX) {
       triggerGravityPulse(W * 0.5, H * 0.5, true);
-      window.QYX.toast('✦ 成就达成：你已探索完 QYX 球体的全部 16 个节点！');
+      window.QYX.toast('✦ 成就达成：你已探索完 QYX 球体的全部 ' + nodes.length + ' 个节点！');
     }
   }
 
@@ -397,12 +795,14 @@
     btn.setAttribute('data-cat', it.cat);
     if (it.tone) btn.setAttribute('data-tone', it.tone);
     btn.setAttribute('data-id', it.id);
-    btn.setAttribute('data-cursor', 'INSPECT');
+    btn.setAttribute('data-cursor', it.isMusic ? 'PLAY ♪' : 'INSPECT');
 
     if (it.tier === 'hero') {
-      var thumbHtml = it.cover
-        ? '<img class="s-thumb" src="' + it.cover + '" alt="" loading="eager" decoding="async" />'
-        : '<span class="s-thumb s-thumb--photo" id="photoNodeThumb"></span>';
+      var thumbHtml = it.isMusic
+        ? '<span class="s-thumb s-thumb--music" aria-hidden="true">♪</span>'
+        : (it.cover
+            ? '<img class="s-thumb" src="' + it.cover + '" alt="" loading="eager" decoding="async" />'
+            : '<span class="s-thumb s-thumb--photo" id="photoNodeThumb"></span>');
       btn.innerHTML =
         thumbHtml +
         '<span class="s-hero-meta">' +
@@ -508,14 +908,102 @@
     .catch(function () {});
 
   /* ---------------------------------------------------------
-     6. Inspector Renderer
+     6. Inspector Renderer (Including Full Music Deck!)
      --------------------------------------------------------- */
   var activeNodeIdx = -1;
   var activeCat = 'all';
 
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
   function renderInspector(node) {
     var item = node.item;
     insKicker.textContent = item.kicker;
+
+    if (item.cat === 'music') {
+      var curTrack = playlist[currentTrackIdx] || DEMO_TRACK;
+      var playing = isTrackPlaying();
+      var rowsHtml = playlist.map(function (t, i) {
+        var activeCls = i === currentTrackIdx ? ' is-active' : '';
+        return '<button class="track-row' + activeCls + '" type="button" data-tidx="' + i + '">' +
+          '<span class="track-row-left"><span class="track-no">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="track-meta"><b>' + escHtml(t.title) + '</b><small>' + escHtml(t.artist || 'QYX') + '</small></span></span>' +
+          '<span class="track-dur">' + escHtml(t.duration || 'AUDIO') + '</span></button>';
+      }).join('');
+
+      insBody.innerHTML =
+        '<h2 class="ins-title">' + item.label + '</h2>' +
+        '<p class="ins-en">' + item.en + '</p>' +
+        '<div class="music-deck">' +
+          '<div class="deck-now">' +
+            '<div style="min-width:0;">' +
+              '<div class="deck-track-name" id="deckTrackName">' + escHtml(curTrack.title) + '</div>' +
+              '<div class="deck-track-artist" id="deckTrackArtist">' + escHtml(curTrack.artist || 'QYX Playlist') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="deck-progress-wrap">' +
+            '<input class="deck-seek" id="deckSeek" type="range" min="0" max="100" value="0" aria-label="播放进度" />' +
+            '<div class="deck-times"><span id="deckCurTime">00:00</span><span id="deckDurTime">' + escHtml(curTrack.duration || '--:--') + '</span></div>' +
+          '</div>' +
+          '<div class="deck-controls">' +
+            '<div class="deck-btns">' +
+              '<button class="deck-btn" id="deckPrevBtn" type="button" aria-label="上一首">⏮</button>' +
+              '<button class="deck-btn deck-btn--main" id="deckPlayBtn" type="button" aria-label="播放或暂停">' + (playing ? '❚❚' : '▶') + '</button>' +
+              '<button class="deck-btn" id="deckNextBtn" type="button" aria-label="下一首">⏭</button>' +
+            '</div>' +
+            '<label class="deck-vol">VOL <input id="deckVol" type="range" min="0" max="1" step="0.02" value="' + masterVol + '" /></label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="react-box">' +
+          '<div class="react-box-head"><span>球体音频响应源</span><b id="reactStateBadge">' + (reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY') + '</b></div>' +
+          '<div class="react-modes">' +
+            '<button class="react-mode-btn' + (reactMode === 'web' ? ' is-active' : '') + '" type="button" data-react="web">网页歌单</button>' +
+            '<button class="react-mode-btn' + (reactMode === 'system' ? ' is-active' : '') + '" type="button" data-react="system">电脑/标签音</button>' +
+            '<button class="react-mode-btn' + (reactMode === 'mic' ? ' is-active' : '') + '" type="button" data-react="mic">麦克风拾音</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="track-list">' + rowsHtml + '</div>' +
+        '<div class="local-drop-bar">' +
+          '<button class="btn btn-glass" id="pickLocalAudio" type="button">本地试听 (MP3/WAV)</button>' +
+          '<a class="btn btn-gold" href="upload.html#music">上传歌曲到歌单 ↗</a>' +
+          '<input type="file" id="localAudioInput" accept="audio/*" multiple hidden />' +
+        '</div>';
+
+      var dp = document.getElementById('deckPlayBtn');
+      var dpr = document.getElementById('deckPrevBtn');
+      var dnx = document.getElementById('deckNextBtn');
+      var dsk = document.getElementById('deckSeek');
+      var dvl = document.getElementById('deckVol');
+      var pla = document.getElementById('pickLocalAudio');
+      var lai = document.getElementById('localAudioInput');
+
+      if (dp) dp.addEventListener('click', togglePlayPause);
+      if (dpr) dpr.addEventListener('click', function () { playTrackAt(currentTrackIdx - 1); });
+      if (dnx) dnx.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1); });
+      if (dsk) dsk.addEventListener('input', function () {
+        if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
+          audioEl.currentTime = (Number(dsk.value) / 100) * audioEl.duration;
+        }
+      });
+      if (dvl) dvl.addEventListener('input', function () {
+        masterVol = Number(dvl.value);
+        if (audioEl) audioEl.volume = masterVol;
+      });
+      if (pla && lai) {
+        pla.addEventListener('click', function () { lai.click(); });
+        lai.addEventListener('change', function () { addLocalAudioFiles(lai.files); lai.value = ''; });
+      }
+      insBody.querySelectorAll('.track-row').forEach(function (row) {
+        row.addEventListener('click', function () { playTrackAt(Number(row.getAttribute('data-tidx'))); });
+      });
+      insBody.querySelectorAll('.react-mode-btn').forEach(function (b) {
+        b.addEventListener('click', function () { setReactMode(b.getAttribute('data-react')); });
+      });
+      return;
+    }
 
     if (item.cat === 'work') {
       var tagsHtml = item.tags.map(function (t) { return '<span>' + t + '</span>'; }).join('');
@@ -540,7 +1028,7 @@
         (thumbs ? '<div class="ins-photo-grid">' + thumbs + '</div>' : '') +
         '<div class="ins-actions">' +
           '<a class="btn btn-gold" href="gallery.html">进入完整画廊 ↗</a>' +
-          '<a class="btn btn-glass" href="upload.html">上传管理</a>' +
+          '<a class="btn btn-glass" href="upload.html#photos">上传管理</a>' +
         '</div>';
       insBody.querySelectorAll('[data-lb-idx]').forEach(function (btn) {
         btn.addEventListener('click', function () { openPhotoLb(Number(btn.getAttribute('data-lb-idx'))); });
@@ -591,32 +1079,23 @@
   }
 
   /* ---------------------------------------------------------
-     7. Gravity Pulse Physics + Orbit Catcher Mini-Game State
+     7. Gravity Pulse + Orbit Catcher Mini-Game
      --------------------------------------------------------- */
-  var pulses = [];      // { x, y, r, maxR, alpha, color }
-  var sparks = [];      // { x, y, vx, vy, life, color }
-  var popups = [];      // { x, y, text, life, color }
-  var radialForce = 0;  // Elastic 3D vertex blast & spring recoil
-  var radialVel = 0;
+  var pulses = [], sparks = [], popups = [];
+  var radialForce = 0, radialVel = 0;
 
-  function triggerGravityPulse(px, py, strong) {
+  function triggerGravityPulse(px, py, strong, silent) {
     var pal = PALETTES[paletteIdx];
-    pulses.push({ x: px, y: py, r: 8, maxR: strong ? 240 : 145, alpha: 0.95, color: pal.bright });
-    radialVel += strong ? 0.085 : 0.048;
-    velY += strong ? 0.018 : 0.008;
-    playPulseSound();
+    pulses.push({ x: px, y: py, r: 8, maxR: strong ? 240 : 145, alpha: strong ? 0.9 : 0.55, color: pal.bright });
+    radialVel += strong ? 0.08 : 0.036;
+    if (!silent) {
+      velY += strong ? 0.016 : 0.006;
+      playPulseSound();
+    }
   }
 
-  // Orbit Catcher Mini-Game
-  var playMode = false;
-  var gmScore = 0;
-  var gmCombo = 1;
-  var gmBest = 0;
-  var gmTimeLeft = 30;
-  var gmTimerId = 0;
-  var gmSpawnTimer = 0;
-  var meteors = []; // { x, y, vx, vy, r, color, pts, trail: [] }
-
+  var playMode = false, gmScore = 0, gmCombo = 1, gmBest = 0, gmTimeLeft = 30, gmTimerId = 0, gmSpawnTimer = 0;
+  var meteors = [];
   try { gmBest = parseInt(localStorage.getItem('qyx-orbit-best') || '0', 10) || 0; } catch (e) {}
   if (gmBestEl) gmBestEl.textContent = String(gmBest);
 
@@ -631,32 +1110,18 @@
     var cx = W * 0.5, cy = H * 0.5;
     var angle = Math.random() * Math.PI * 2;
     var dist = Math.max(W, H) * 0.46;
-    var mx = cx + Math.cos(angle) * dist;
-    var my = cy + Math.sin(angle) * dist;
-    // Aim slightly tangent to the sphere so it arcs gracefully across the sphere
+    var mx = cx + Math.cos(angle) * dist, my = cy + Math.sin(angle) * dist;
     var aimAngle = Math.atan2(cy - my, cx - mx) + (Math.random() - 0.5) * 0.55;
     var speed = 2.4 + Math.random() * 2.1;
     var isRare = Math.random() < 0.24;
     var pal = PALETTES[paletteIdx];
-    meteors.push({
-      x: mx, y: my,
-      vx: Math.cos(aimAngle) * speed,
-      vy: Math.sin(aimAngle) * speed,
-      r: isRare ? 7.5 : 5.5,
-      pts: isRare ? 200 : 100,
-      color: isRare ? pal.bright : pal.secondary,
-      life: 1
-    });
+    meteors.push({ x: mx, y: my, vx: Math.cos(aimAngle) * speed, vy: Math.sin(aimAngle) * speed, r: isRare ? 7.5 : 5.5, pts: isRare ? 200 : 100, color: isRare ? pal.bright : pal.secondary });
   }
 
   function startPlayMode() {
     if (playMode) return;
     closeInspector();
-    playMode = true;
-    gmScore = 0;
-    gmCombo = 1;
-    gmTimeLeft = 30;
-    meteors = [];
+    playMode = true; gmScore = 0; gmCombo = 1; gmTimeLeft = 30; meteors = [];
     appEl.classList.add('is-playing');
     if (gameHud) gameHud.hidden = false;
     if (playModeBtn) playModeBtn.classList.add('is-active');
@@ -666,15 +1131,12 @@
     if (!soundEnabled) setSound(true);
     triggerGravityPulse(W * 0.5, H * 0.5, true);
     for (var m = 0; m < 3; m++) spawnMeteor();
-
     window.clearInterval(gmTimerId);
     gmTimerId = window.setInterval(function () {
       if (!playMode) return;
       gmTimeLeft--;
       syncGameHud();
-      if (gmTimeLeft <= 0) {
-        finishPlayRound();
-      }
+      if (gmTimeLeft <= 0) finishPlayRound();
     }, 1000);
   }
 
@@ -686,12 +1148,11 @@
       syncGameHud();
       if (window.QYX) window.QYX.toast('✦ 新纪录！星轨捕手得分：' + gmScore);
     } else if (window.QYX) {
-      window.QYX.toast('本局结束 · 得分 ' + gmScore + '（点击球面再来一局）');
+      window.QYX.toast('本局结束 · 得分 ' + gmScore);
     }
     if (gmTipEl) gmTipEl.textContent = '本局得分 ' + gmScore + ' · 点击任意处开始新一轮，或点右上退出';
     playChordSweep();
-    gmTimeLeft = 0;
-    meteors = [];
+    gmTimeLeft = 0; meteors = [];
   }
 
   function stopPlayMode() {
@@ -713,8 +1174,7 @@
     var caught = 0;
     for (var i = meteors.length - 1; i >= 0; i--) {
       var m = meteors[i];
-      var d = Math.hypot(m.x - px, m.y - py);
-      if (d < 84) {
+      if (Math.hypot(m.x - px, m.y - py) < 84) {
         caught++;
         var gain = m.pts * gmCombo;
         gmScore += gain;
@@ -730,15 +1190,12 @@
     }
     if (caught > 0) {
       playNoteIdx(gmCombo, 0.075);
-      if (gmScore > gmBest) {
-        gmBest = gmScore;
-        try { localStorage.setItem('qyx-orbit-best', String(gmBest)); } catch (e) {}
-      }
+      if (gmScore > gmBest) { gmBest = gmScore; try { localStorage.setItem('qyx-orbit-best', String(gmBest)); } catch (e) {} }
       syncGameHud();
     } else {
       gmCombo = 1;
       syncGameHud();
-      playTone(170, 0.14, 0.03, 'sine');
+      playTone(170, 0.14, 0.03, 'sine', false);
     }
   }
 
@@ -746,24 +1203,15 @@
   if (gmExitBtn) gmExitBtn.addEventListener('click', stopPlayMode);
 
   /* ---------------------------------------------------------
-     8. Camera Controls, Warp, Morph & Cached Offscreen Orb
+     8. Camera Controls, Morphing & Cached Offscreen Orb
      --------------------------------------------------------- */
-  var shapeIdx = 0;
-  var autoSpin = true;
-  var rotX = 0.14;
-  var rotY = -0.16;
-  var velX = 0;
-  var velY = 0.0022;
-  var zoom = 1.0;
-  var targetZoom = 1.0;
-  var focusActive = false;
-  var targetRotX = 0;
-  var targetRotY = 0;
-  var centerOffsetX = 0;
+  var shapeIdx = 0, autoSpin = true;
+  var rotX = 0.14, rotY = -0.16, velX = 0, velY = 0.0022;
+  var zoom = 1.0, targetZoom = 1.0;
+  var focusActive = false, targetRotX = 0, targetRotY = 0, centerOffsetX = 0;
 
   var orbCache = document.createElement('canvas');
-  var orbCacheRadius = 0;
-  var orbCacheKey = '';
+  var orbCacheRadius = 0, orbCacheKey = '';
 
   function buildOrbCache(rad, isLight) {
     var size = Math.ceil(rad * 2.6);
@@ -827,8 +1275,7 @@
     targetRotY = rotY + angleShortestDiff(rotY, desiredY);
     targetRotX = Math.max(-1.12, Math.min(1.12, desiredX));
     focusActive = true;
-    velX = 0;
-    velY = 0;
+    velX = 0; velY = 0;
   }
 
   function selectNode(idx) {
@@ -868,7 +1315,7 @@
     var pick = pool[Math.floor(Math.random() * pool.length)];
     if (!pick) return;
     triggerGravityPulse(W * 0.5 + centerOffsetX, H * 0.5, false);
-    rotY += 1.4; // Dramatic warp spin before locking onto target
+    rotY += 1.4;
     selectNode(pick.idx);
     if (window.QYX) window.QYX.toast('✦ 已跃迁至：' + pick.item.label);
   }
@@ -927,45 +1374,31 @@
       e.preventDefault();
       if (playMode) stopPlayMode();
       setCategory('all');
-      targetZoom = 1.0;
-      focusActive = false;
-      autoSpin = true;
-      velY = 0.003;
-      velX = 0;
+      targetZoom = 1.0; focusActive = false; autoSpin = true; velY = 0.003; velX = 0;
     });
   }
 
   /* ---------------------------------------------------------
-     9. Pointer Drag, Double-Click Pulse, Wheel Zoom & Keys
+     9. Drag, Double-Click Pulse, Local Audio Drop & Keyboard
      --------------------------------------------------------- */
   var dragging = false, moved = false, lastX = 0, lastY = 0;
 
   viewport.addEventListener('pointerdown', function (e) {
-    if (playMode) {
-      handleGameShot(e.clientX, e.clientY);
-      return;
-    }
+    if (playMode) { handleGameShot(e.clientX, e.clientY); return; }
     if (e.target.closest('.s-node')) return;
-    dragging = true;
-    moved = false;
-    focusActive = false;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    dragging = true; moved = false; focusActive = false;
+    lastX = e.clientX; lastY = e.clientY;
     viewport.classList.add('is-dragging');
     if (viewport.setPointerCapture) viewport.setPointerCapture(e.pointerId);
   });
 
   viewport.addEventListener('pointermove', function (e) {
     if (!dragging) return;
-    var dx = e.clientX - lastX;
-    var dy = e.clientY - lastY;
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
     if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    velY = dx * 0.0052;
-    velX = -dy * 0.0052;
-    rotY += velY;
-    rotX = Math.max(-1.3, Math.min(1.3, rotX + velX));
+    lastX = e.clientX; lastY = e.clientY;
+    velY = dx * 0.0052; velX = -dy * 0.0052;
+    rotY += velY; rotX = Math.max(-1.3, Math.min(1.3, rotX + velX));
   });
 
   viewport.addEventListener('pointerup', function () {
@@ -984,6 +1417,15 @@
     e.preventDefault();
     targetZoom = Math.max(0.76, Math.min(1.38, targetZoom - e.deltaY * 0.00055));
   }, { passive: false });
+
+  // Allow dropping local MP3/WAV files directly onto the page to play immediately!
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      addLocalAudioFiles(e.dataTransfer.files);
+    }
+  });
 
   window.addEventListener('keydown', function (e) {
     if (lbEl && !lbEl.hidden) {
@@ -1005,11 +1447,9 @@
   });
 
   /* ---------------------------------------------------------
-     10. Batched 60–120 FPS Render Loop
+     10. Batched 60–120 FPS Audio-Reactive Render Loop
      --------------------------------------------------------- */
-  var W = 0, H = 0, dpr = 1;
-  var raf = 0;
-  var frameCount = 0;
+  var W = 0, H = 0, dpr = 1, raf = 0, frameCount = 0;
 
   function resize() {
     W = window.innerWidth;
@@ -1030,19 +1470,15 @@
     var cosTZ = Math.cos(tiltZ), sinTZ = Math.sin(tiltZ);
 
     ctx.strokeStyle = strokeCol;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1 + audioBass * 1.2;
     ctx.beginPath();
     for (var s = 0; s <= steps; s++) {
       var a = (s / steps) * Math.PI * 2;
-      var rx = Math.cos(a) * rRing;
-      var rz = Math.sin(a) * rRing;
-      var y1 = -rz * sinTX;
-      var z1 = rz * cosTX;
-      var x2 = rx * cosTZ - y1 * sinTZ;
-      var y2 = rx * sinTZ + y1 * cosTZ;
+      var rx = Math.cos(a) * rRing, rz = Math.sin(a) * rRing;
+      var y1 = -rz * sinTX, z1 = rz * cosTX;
+      var x2 = rx * cosTZ - y1 * sinTZ, y2 = rx * sinTZ + y1 * cosTZ;
       var persp = 3.2 / (3.2 - z1 / radius);
-      var px = cx + x2 * persp;
-      var py = cy + y2 * persp;
+      var px = cx + x2 * persp, py = cy + y2 * persp;
       if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.stroke();
@@ -1053,7 +1489,7 @@
     var pp = 3.2 / (3.2 - pz1 / radius);
     ctx.fillStyle = pulseCol;
     ctx.beginPath();
-    ctx.arc(cx + px2 * pp, cy + py2 * pp, 2.5 * pp, 0, Math.PI * 2);
+    ctx.arc(cx + px2 * pp, cy + py2 * pp, (2.5 + audioHigh * 2.5) * pp, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1064,7 +1500,36 @@
     var pal = PALETTES[paletteIdx];
     var cacheKey = (isLight ? 'L' : 'D') + paletteIdx;
 
-    // Elastic spring recoil for Gravity Pulse
+    // 0. Sample Real-Time Audio FFT Spectrum (Zero GC!)
+    var audioActive = analyser && reactMode !== 'off' && (reactMode !== 'web' || isTrackPlaying());
+    if (audioActive) {
+      analyser.getByteFrequencyData(freqData);
+      var bSum = 0, mSum = 0, hSum = 0;
+      for (var bi = 0; bi < 6; bi++) bSum += freqData[bi];
+      for (var mi = 6; mi < 36; mi++) mSum += freqData[mi];
+      for (var hi = 36; hi < 88; hi++) hSum += freqData[hi];
+      var bNow = bSum / (6 * 255);
+      var mNow = mSum / (30 * 255);
+      var hNow = hSum / (52 * 255);
+
+      audioBass += (bNow - audioBass) * 0.32;
+      audioMid += (mNow - audioMid) * 0.25;
+      audioHigh += (hNow - audioHigh) * 0.25;
+
+      // Crisp Beat Detection -> Auto Subtle Golden Shockwave!
+      if (bNow - prevBass > 0.22 && bNow > 0.48 && (ts - lastBeatAt) > 260) {
+        lastBeatAt = ts;
+        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.28 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.45, color: pal.bright });
+      }
+      prevBass = bNow;
+    } else {
+      audioBass *= 0.88;
+      audioMid *= 0.88;
+      audioHigh *= 0.88;
+      prevBass = 0;
+    }
+
+    // Spring recoil for Gravity Pulse
     radialVel += -radialForce * 0.14;
     radialVel *= 0.84;
     radialForce += radialVel;
@@ -1080,7 +1545,7 @@
       rotX += (targetRotX - rotX) * 0.095;
     } else if (!dragging) {
       velX *= 0.93;
-      var cruise = autoSpin ? (playMode ? 0.0055 : 0.0022) : 0;
+      var cruise = autoSpin ? ((playMode ? 0.0055 : 0.0022) + audioBass * 0.008) : 0;
       velY += (cruise - velY) * 0.035;
       rotY += velY;
       rotX = Math.max(-1.22, Math.min(1.22, rotX + velX));
@@ -1088,7 +1553,8 @@
 
     var cx = W * 0.5 + centerOffsetX;
     var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.15 : 0);
-    var radius = Math.min(W, H) * (W <= 820 ? 0.34 : 0.315) * zoom * (1 + radialForce * 0.45);
+    var baseRadius = Math.min(W, H) * (W <= 820 ? 0.34 : 0.315) * zoom;
+    var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.16);
     var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
     var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
@@ -1098,7 +1564,7 @@
     for (var s = 0; s < 48; s++) {
       var bx = ((bgStars[s * 3] * W - rotY * 22 * bgStars[s * 3 + 2]) % W + W) % W;
       var by = ((bgStars[s * 3 + 1] * H + rotX * 18 * bgStars[s * 3 + 2]) % H + H) % H;
-      var br = bgStars[s * 3 + 2];
+      var br = bgStars[s * 3 + 2] * (1 + audioHigh * 0.7);
       ctx.moveTo(bx + br, by);
       ctx.arc(bx, by, br, 0, Math.PI * 2);
     }
@@ -1106,29 +1572,55 @@
 
     // 2. Cached Volumetric Fresnel Glass Orb + Dual Orbital Rings
     if (shapeIdx === 0) {
-      var roundedRad = Math.round(radius);
+      var roundedRad = Math.round(baseRadius);
       if (Math.abs(roundedRad - orbCacheRadius) > 4 || orbCacheKey !== cacheKey) {
         buildOrbCache(roundedRad, isLight);
       }
       if (orbCache.width > 0) {
-        var half = orbCache.width * 0.5;
-        ctx.drawImage(orbCache, cx - half, cy - half);
+        var drawSize = orbCache.width * (radius / Math.max(1, orbCacheRadius));
+        var half = drawSize * 0.5;
+        ctx.drawImage(orbCache, cx - half, cy - half, drawSize, drawSize);
       }
-      var tSec = (ts || 0) * 0.0006;
+      var tSec = (ts || 0) * (0.0006 + audioMid * 0.0004);
       drawOrbitalRing(cx, cy, radius, 1.16 + rotX * 0.2, 0.36, tSec, pal.ringA, pal.pulseA);
       drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -tSec * 0.78 + 2.1, pal.ringB, pal.pulseB);
     }
 
-    // 3. Project 168 geodesic vertices (with elastic radial shockwave expansion)
+    // 2.5 Batched 64-Bar 360° Luxury Circular Audio Spectrum Crown (1 single stroke call!)
+    if (audioActive && (audioBass + audioMid + audioHigh) > 0.015) {
+      var bars = 64;
+      var rInner = radius * 1.03;
+      ctx.strokeStyle = pal.bright;
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      for (var bi2 = 0; bi2 < bars; bi2++) {
+        var ang = (bi2 / bars) * Math.PI * 2 - Math.PI * 0.5 + rotY * 0.3;
+        // Mirror spectrum symmetrically for balanced luxury aesthetic
+        var binIdx = bi2 < 32 ? bi2 * 2 : (63 - bi2) * 2;
+        var amp = (freqData[binIdx] || 0) / 255;
+        var barLen = 4 + amp * amp * radius * 0.36;
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        ctx.moveTo(cx + ca * rInner, cy + sa * rInner);
+        ctx.lineTo(cx + ca * (rInner + barLen), cy + sa * (rInner + barLen));
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 3. Project 168 Geodesic Vertices (with Audio Spherical Harmonic Undulation!)
     var tMesh = meshT[shapeIdx];
     var blast = 1 + radialForce * 0.9;
+    var waveT = (ts || 0) * 0.007;
     for (var i = 0; i < MESH_COUNT; i++) {
       var i3 = i * 3;
       meshC[i3] += (tMesh[i3] - meshC[i3]) * 0.08;
       meshC[i3 + 1] += (tMesh[i3 + 1] - meshC[i3 + 1]) * 0.08;
       meshC[i3 + 2] += (tMesh[i3 + 2] - meshC[i3 + 2]) * 0.08;
 
-      var x = meshC[i3] * blast, y = meshC[i3 + 1] * blast, z = meshC[i3 + 2] * blast;
+      var ripple = audioMid > 0.01 ? (1 + audioMid * 0.16 * Math.sin(i * 0.42 + waveT)) : 1;
+      var scV = blast * ripple;
+      var x = meshC[i3] * scV, y = meshC[i3 + 1] * scV, z = meshC[i3 + 2] * scV;
       var x1 = x * cosY + z * sinY;
       var z1 = -x * sinY + z * cosY;
       var y2 = y * cosX - z1 * sinX;
@@ -1139,8 +1631,8 @@
       projZ[i] = z2;
     }
 
-    // 4. Batched Edges (2 draw calls total)
-    ctx.lineWidth = 0.75;
+    // 4. Batched Edges (2 stroke calls)
+    ctx.lineWidth = 0.75 + audioMid * 0.45;
     ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(196,214,255,0.065)';
     ctx.beginPath();
     for (var e = 0; e < meshEdges.length; e += 2) {
@@ -1149,7 +1641,7 @@
     }
     ctx.stroke();
 
-    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.16)' : 'rgba(214,226,255,0.2)';
+    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.16)' : (audioBass > 0.25 ? pal.ringA : 'rgba(214,226,255,0.2)');
     ctx.beginPath();
     for (var e2 = 0; e2 < meshEdges.length; e2 += 2) {
       var fa = meshEdges[e2], fb = meshEdges[e2 + 1];
@@ -1157,7 +1649,7 @@
     }
     ctx.stroke();
 
-    // 5. Batched Vertices (2 draw calls total)
+    // 5. Batched Vertices (2 fill calls)
     ctx.fillStyle = isLight ? 'rgba(15,23,42,0.18)' : 'rgba(198,214,255,0.2)';
     ctx.beginPath();
     for (var v = 0; v < MESH_COUNT; v++) {
@@ -1166,15 +1658,16 @@
     ctx.fill();
 
     ctx.fillStyle = isLight ? 'rgba(15,23,42,0.52)' : pal.bright;
-    ctx.globalAlpha = 0.65;
+    ctx.globalAlpha = Math.min(1, 0.62 + audioHigh * 0.38);
+    var dotR = 1.65 + audioHigh * 1.1;
     ctx.beginPath();
     for (var v2 = 0; v2 < MESH_COUNT; v2++) {
-      if (projZ[v2] > 0) { ctx.moveTo(projX[v2] + 1.65, projY[v2]); ctx.arc(projX[v2], projY[v2], 1.65, 0, Math.PI * 2); }
+      if (projZ[v2] > 0) { ctx.moveTo(projX[v2] + dotR, projY[v2]); ctx.arc(projX[v2], projY[v2], dotR, 0, Math.PI * 2); }
     }
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 6. Project Content Nodes + Constellation Arcs
+    // 6. Project 17 Content Nodes
     for (var ni = 0; ni < nodes.length; ni++) {
       var nd = nodes[ni];
       var nt = nd.targets[shapeIdx];
@@ -1212,7 +1705,7 @@
         ctx.strokeStyle = pal.primary;
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.arc(sel.sx, sel.sy, 26, 0, Math.PI * 2);
+        ctx.arc(sel.sx, sel.sy, 26 + audioBass * 10, 0, Math.PI * 2);
         ctx.stroke();
         ctx.strokeStyle = pal.ringA;
         ctx.beginPath();
@@ -1247,19 +1740,11 @@
     // 7. Orbit Catcher Mini-Game Meteors
     if (playMode && gmTimeLeft > 0) {
       gmSpawnTimer++;
-      if (gmSpawnTimer >= 36 && meteors.length < 7) {
-        gmSpawnTimer = 0;
-        spawnMeteor();
-      }
+      if (gmSpawnTimer >= 36 && meteors.length < 7) { gmSpawnTimer = 0; spawnMeteor(); }
       for (var mi = meteors.length - 1; mi >= 0; mi--) {
         var m = meteors[mi];
-        m.x += m.vx;
-        m.y += m.vy;
-        if (m.x < -80 || m.x > W + 80 || m.y < -80 || m.y > H + 80) {
-          meteors.splice(mi, 1);
-          continue;
-        }
-        // Meteor tail
+        m.x += m.vx; m.y += m.vy;
+        if (m.x < -80 || m.x > W + 80 || m.y < -80 || m.y > H + 80) { meteors.splice(mi, 1); continue; }
         ctx.strokeStyle = m.color;
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.55;
@@ -1267,7 +1752,6 @@
         ctx.moveTo(m.x, m.y);
         ctx.lineTo(m.x - m.vx * 11, m.y - m.vy * 11);
         ctx.stroke();
-        // Luminous core + ring
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
@@ -1281,7 +1765,7 @@
       }
     }
 
-    // 8. Expanding Gravity Shockwave Pulses, Sparks & Score Popups
+    // 8. Shockwaves, Sparks & Popups
     for (var pi = pulses.length - 1; pi >= 0; pi--) {
       var pl = pulses[pi];
       pl.r += (pl.maxR - pl.r) * 0.14 + 2.2;
@@ -1313,8 +1797,7 @@
       ctx.textAlign = 'center';
       for (var ppi = popups.length - 1; ppi >= 0; ppi--) {
         var pp = popups[ppi];
-        pp.y -= 1.1;
-        pp.life -= 0.024;
+        pp.y -= 1.1; pp.life -= 0.024;
         if (pp.life <= 0) { popups.splice(ppi, 1); continue; }
         ctx.fillStyle = pp.color;
         ctx.globalAlpha = pp.life;
@@ -1323,7 +1806,6 @@
       ctx.globalAlpha = 1;
     }
 
-    // 9. Throttled Telemetry Readout (~5Hz)
     if (telemetryEl && (frameCount % 12 === 0)) {
       var latDeg = Math.round((rotX * 180) / Math.PI);
       var lonDeg = Math.round((((rotY * 180) / Math.PI) % 360 + 360) % 360);
@@ -1341,7 +1823,7 @@
   raf = window.requestAnimationFrame(render);
 
   /* ---------------------------------------------------------
-     11. Sphere-Connected Command Palette (⌘K)
+     11. Command Palette (⌘K)
      --------------------------------------------------------- */
   (function sphereCmdK() {
     var modal = document.getElementById('cmdkModal');
@@ -1358,19 +1840,18 @@
         run: function () { selectNode(n.idx); }
       };
     }).concat([
+      { title: '播放 / 暂停歌单音乐', sub: '驱动 3D 球体与 64 段环形频谱实时跳动', tag: 'MUSIC', run: togglePlayPause },
+      { title: '接入电脑 / 浏览器标签页音频律动', sub: '让球体跟随网易云 / B站 / Spotify 等音频跳动', tag: 'AUDIO', run: function () { setReactMode('system'); } },
+      { title: '开启麦克风环境拾音律动', sub: '通过麦克风实时捕捉电脑外放音乐', tag: 'MIC', run: function () { setReactMode('mic'); } },
+      { title: '前往上传歌曲 / 管理歌单', sub: '使用 GitHub Token 上传 MP3/M4A/WAV 到仓库', tag: 'UPLOAD', run: function () { window.location.href = 'upload.html#music'; } },
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
-      { title: '释放引力脉冲冲击波 (Space)', sub: '让整颗 3D 球体弹性炸裂并回弹', tag: 'PULSE', run: function () { triggerGravityPulse(W * 0.5 + centerOffsetX, H * 0.5, true); } },
-      { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 16 个节点同步实时形变', tag: '3D', run: morphShape },
+      { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 17 个节点同步实时形变', tag: '3D', run: morphShape },
       { title: '切换球体光谱配色', sub: '香槟曜石 / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1); } },
-      { title: '开启 / 关闭空间五声音阶合成音效', sub: '纯 Web Audio 实时合成玻璃琴音', tag: 'AUDIO', run: function () { setSound(!soundEnabled); } },
-      { title: '切换深色 / 浅色外观', sub: '曜石黑 / 铂金浅色', tag: 'THEME', run: function () { if (window.QYX) window.QYX.toggleTheme(); } },
-      { title: '进入完整摄影画廊页面', sub: '独立瀑布流画廊 + 多列视图', tag: 'PAGE', run: function () { window.location.href = 'gallery.html'; } },
-      { title: '复制 QQ 号 (1545648604)', sub: '一键复制到剪贴板', tag: 'COPY', run: function () { if (window.QYX) window.QYX.copy('1545648604', '已复制 QQ 号：1545648604'); } }
+      { title: '切换深色 / 浅色外观', sub: '曜石黑 / 铂金浅色', tag: 'THEME', run: function () { if (window.QYX) window.QYX.toggleTheme(); } }
     ]);
 
-    var filtered = commands.slice();
-    var sel = 0;
+    var filtered = commands.slice(), sel = 0;
 
     function renderList() {
       var q = input.value.trim().toLowerCase();
@@ -1379,7 +1860,7 @@
       });
       sel = 0;
       listEl.innerHTML = '';
-      if (!filtered.length) { listEl.innerHTML = '<p class="cmdk-empty">未找到匹配的球体节点或指令</p>'; return; }
+      if (!filtered.length) { listEl.innerHTML = '<p class="cmdk-empty">未找到匹配的节点或指令</p>'; return; }
       var f = document.createDocumentFragment();
       filtered.forEach(function (cmd, idx) {
         var b = document.createElement('button');
