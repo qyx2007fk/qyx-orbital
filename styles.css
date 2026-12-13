@@ -2939,7 +2939,7 @@ main,
 }
 .react-modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .react-mode-btn {
@@ -3492,8 +3492,8 @@ main,
 
 .music-rail-react {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 .music-rail-react .react-mode-btn {
   padding: 5px 4px;

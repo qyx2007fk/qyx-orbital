@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T14:32:00.000Z",
+  "updated": "2026-12-13T16:00:00.000Z",
   "tracks": [
     {
       "file": "track-20261213-223201-shengmingliu.mp3",
@@ -13,6 +13,20 @@
       "title": "原色",
       "artist": "三Z-STUDIO / HOYO-MiX / 于梓贝",
       "duration": "03:43",
+      "date": "2026-12-13"
+    },
+    {
+      "file": "track-20261213-235901-a-moment-apart.mp3",
+      "title": "地平线4：A Moment Apart",
+      "artist": "ODESZA / Kokoro-Igusa",
+      "duration": "01:40",
+      "date": "2026-12-13"
+    },
+    {
+      "file": "track-20261213-235902-space-walk.mp3",
+      "title": "太空漫步 Space Walk",
+      "artist": "HOYO-MiX",
+      "duration": "01:56",
       "date": "2026-12-13"
     }
   ]

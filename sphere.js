@@ -85,12 +85,11 @@
   var soundEnabled = false;
   var audioCtx = null;
   var analyser = null;
-  var demoBus = null;
   var freqData = new Uint8Array(128);
   var mediaElSource = null;
   var extStream = null;
   var extSource = null;
-  var reactMode = 'web'; // 'web' | 'system' | 'mic' | 'off'
+  var reactMode = 'web'; // 'web' | 'system' | 'off'
 
   // Pre-computed audio energy scalars (updated once per frame)
   var audioBass = 0;
@@ -128,12 +127,6 @@
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.88;
     }
-    if (audioCtx && analyser && !demoBus) {
-      demoBus = audioCtx.createGain();
-      demoBus.gain.value = 1;
-      demoBus.connect(audioCtx.destination);
-      demoBus.connect(analyser);
-    }
     return audioCtx;
   }
 
@@ -142,7 +135,7 @@
     if (!audioCtx || !analyser || !audioEl || mediaElSource) return;
     try {
       mediaElSource = audioCtx.createMediaElementSource(audioEl);
-      // Parallel split: direct output to speakers + tap into analyser (analyser NEVER connects to destination -> zero mic/system echo!)
+      // Parallel split: direct output to speakers + tap into analyser (analyser NEVER connects to destination -> zero system echo!)
       mediaElSource.connect(audioCtx.destination);
       mediaElSource.connect(analyser);
     } catch (e) {}
@@ -177,7 +170,7 @@
     }
     if (mode === 'system') {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        if (window.QYX) window.QYX.toast('当前浏览器不支持捕获标签页/系统音频，请改用「麦克风拾音」');
+        if (window.QYX) window.QYX.toast('当前浏览器不支持捕获标签页/系统音频，请使用网页歌单播放');
         return;
       }
       ensureAudio();
@@ -208,40 +201,20 @@
       });
       return;
     }
-    if (mode === 'mic') {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (window.QYX) window.QYX.toast('当前环境不支持麦克风权限');
-        return;
-      }
-      ensureAudio();
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
-        .then(function (stream) {
-          stopExternalCapture();
-          extStream = stream;
-          extSource = audioCtx.createMediaStreamSource(stream);
-          extSource.connect(analyser);
-          reactMode = 'mic';
-          syncReactUI();
-          if (window.QYX) window.QYX.toast('✦ 已开启麦克风环境拾音，播放电脑外放音乐即可律动！');
-        }).catch(function () {
-          if (window.QYX) window.QYX.toast('麦克风权限未授予');
-        });
-    }
   }
 
   function syncReactUI() {
-    var live = (reactMode === 'system' || reactMode === 'mic' || (reactMode === 'web' && isTrackPlaying()));
+    var live = (reactMode === 'system' || (reactMode === 'web' && isTrackPlaying()));
     if (audioReactBtn) audioReactBtn.classList.toggle('is-live', live);
     if (audioReactLabel) {
       audioReactLabel.textContent = reactMode === 'system' ? '系统律动' :
-        reactMode === 'mic' ? '拾音律动' :
         reactMode === 'off' ? '律动已关' : (isTrackPlaying() ? '网页律动' : '音频响应');
     }
     if (mpMode) {
-      mpMode.textContent = reactMode === 'system' ? 'SYS' : reactMode === 'mic' ? 'MIC' : 'WEB';
+      mpMode.textContent = reactMode === 'system' ? 'SYS' : 'WEB';
     }
     if (railReactBadge) {
-      railReactBadge.textContent = reactMode === 'system' ? 'SYS LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : (isTrackPlaying() ? 'WEB LIVE' : 'WEB');
+      railReactBadge.textContent = reactMode === 'system' ? 'SYS LIVE' : reactMode === 'off' ? 'OFF' : (isTrackPlaying() ? 'WEB LIVE' : 'WEB');
     }
     if (musicRail) {
       musicRail.querySelectorAll('.react-mode-btn').forEach(function (b) {
@@ -252,7 +225,7 @@
       var btns = insBody.querySelectorAll('.react-mode-btn');
       btns.forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-react') === reactMode); });
       var st = document.getElementById('reactStateBadge');
-      if (st) st.textContent = reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY';
+      if (st) st.textContent = reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY';
     }
   }
 
@@ -343,20 +316,16 @@
   if (soundToggle) soundToggle.addEventListener('click', function () { setSound(!soundEnabled, false); });
 
   /* ---------------------------------------------------------
-     0.5 Playlist & Built-in Generative Demo Track Engine
+     0.5 Playlist Audio Player Engine
      --------------------------------------------------------- */
-  var DEMO_TRACK = {
-    id: '__demo__',
-    title: 'Orbital Pulse (内置电子演示曲)',
-    artist: 'QYX Web Audio Synth',
-    duration: '∞',
-    isDemo: true
+  var EMPTY_TRACK = {
+    title: '暂无歌曲',
+    artist: '点击上传或本地试听',
+    duration: '--:--',
+    isEmpty: true
   };
-  var playlist = [DEMO_TRACK];
+  var playlist = [];
   var currentTrackIdx = 0;
-  var demoPlaying = false;
-  var demoTimer = 0;
-  var demoStep = 0;
   var masterVol = 0.78;
   var playReqId = 0;
   var trackLoading = false;
@@ -366,98 +335,12 @@
   if (audioEl) audioEl.volume = masterVol;
 
   function getTrackSrc(track) {
-    if (!track || track.isDemo) return '';
+    if (!track || track.isEmpty) return '';
     return track.localUrl || ('music/' + encodeURIComponent(track.file));
   }
 
   function isTrackPlaying() {
-    return demoPlaying || Boolean(audioEl && !audioEl.paused && !audioEl.ended && audioEl.getAttribute('data-src'));
-  }
-
-  function stopDemoTrack() {
-    demoPlaying = false;
-    window.clearInterval(demoTimer);
-    demoTimer = 0;
-  }
-
-  function startDemoTrack() {
-    playReqId++;
-    trackLoading = false;
-    if (audioEl && !audioEl.paused) audioEl.pause();
-    ensureAudio();
-    if (!audioCtx || !demoBus) return;
-    stopDemoTrack();
-    demoPlaying = true;
-    playerActivated = true;
-    demoStep = 0;
-    var bassSeq = [73.42, 73.42, 82.41, 98.0, 110.0, 98.0, 82.41, 65.41];
-    var arpSeq = [293.66, 369.99, 440.0, 587.33, 493.88, 440.0, 369.99, 329.63];
-
-    function stepBeat() {
-      if (!demoPlaying || !audioCtx || !demoBus) return;
-      var now = audioCtx.currentTime;
-      var step = demoStep++;
-
-      // Punchy Sub Kick on beats 0, 4, 8, 12
-      if (step % 4 === 0) {
-        var ko = audioCtx.createOscillator();
-        var kg = audioCtx.createGain();
-        ko.type = 'sine';
-        ko.frequency.setValueAtTime(145, now);
-        ko.frequency.exponentialRampToValueAtTime(42, now + 0.18);
-        kg.gain.setValueAtTime(0.001, now);
-        kg.gain.exponentialRampToValueAtTime(0.45 * masterVol, now + 0.01);
-        kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-        ko.connect(kg);
-        kg.connect(demoBus);
-        ko.start(now);
-        ko.stop(now + 0.3);
-      }
-
-      // Warm Sub Bass Line
-      if (step % 2 === 0) {
-        var bf = bassSeq[(step >> 2) % bassSeq.length];
-        var bo = audioCtx.createOscillator();
-        var bg = audioCtx.createGain();
-        bo.type = 'triangle';
-        bo.frequency.setValueAtTime(bf, now);
-        bg.gain.setValueAtTime(0.001, now);
-        bg.gain.exponentialRampToValueAtTime(0.18 * masterVol, now + 0.02);
-        bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
-        bo.connect(bg);
-        bg.connect(demoBus);
-        bo.start(now);
-        bo.stop(now + 0.27);
-      }
-
-      // Crisp Glass Arpeggio
-      var af = arpSeq[step % arpSeq.length] * (step % 16 >= 8 ? 1.5 : 1);
-      var ao = audioCtx.createOscillator();
-      var ag = audioCtx.createGain();
-      ao.type = 'sine';
-      ao.frequency.setValueAtTime(af, now);
-      ag.gain.setValueAtTime(0.001, now);
-      ag.gain.exponentialRampToValueAtTime(0.11 * masterVol, now + 0.01);
-      ag.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-      ao.connect(ag);
-      ag.connect(demoBus);
-      ao.start(now);
-      ao.stop(now + 0.24);
-    }
-
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().then(function () {
-        if (!demoPlaying) return;
-        stepBeat();
-        window.clearInterval(demoTimer);
-        demoTimer = window.setInterval(stepBeat, 134);
-      }).catch(function () {});
-    } else {
-      stepBeat();
-      demoTimer = window.setInterval(stepBeat, 134); // ~112 BPM 16th/8th groove
-    }
-    resetSeekDisplay('∞');
-    syncPlayerUI();
+    return Boolean(audioEl && !audioEl.paused && !audioEl.ended && audioEl.getAttribute('data-src'));
   }
 
   function formatSec(sec) {
@@ -473,30 +356,27 @@
     var durEl = document.getElementById('deckDurTime');
     if (seek) {
       seek.value = '0';
-      seek.disabled = durLabel === '∞';
+      seek.disabled = !playlist.length;
     }
     if (curEl) curEl.textContent = '00:00';
     if (durEl && durLabel) durEl.textContent = durLabel;
     if (railSeek) {
       railSeek.value = '0';
-      railSeek.disabled = durLabel === '∞';
+      railSeek.disabled = !playlist.length;
     }
     if (railCurTime) railCurTime.textContent = '00:00';
     if (railDurTime && durLabel) railDurTime.textContent = durLabel;
   }
 
   function playTrackAt(index, forceReload) {
-    if (!playlist.length) return;
+    if (!playlist.length) {
+      if (window.QYX) window.QYX.toast('歌单暂无歌曲，可点击上传或本地试听');
+      return;
+    }
     currentTrackIdx = (index + playlist.length) % playlist.length;
     var track = playlist[currentTrackIdx];
     playerActivated = true;
 
-    if (track.isDemo) {
-      startDemoTrack();
-      return;
-    }
-
-    stopDemoTrack();
     var reqId = ++playReqId;
     var src = getTrackSrc(track);
     if (!audioEl || !src) return;
@@ -547,10 +427,8 @@
 
   function togglePlayPause() {
     var track = playlist[currentTrackIdx];
-    if (!track) return;
-    if (track.isDemo) {
-      if (demoPlaying) { stopDemoTrack(); syncPlayerUI(); }
-      else startDemoTrack();
+    if (!track) {
+      if (window.QYX) window.QYX.toast('歌单暂无歌曲，可点击上传或本地试听');
       return;
     }
     var expectedSrc = getTrackSrc(track);
@@ -570,6 +448,10 @@
 
   function renderMusicRail() {
     if (!railTrackList) return;
+    if (!playlist.length) {
+      railTrackList.innerHTML = '<p style="font-size:11.5px;color:var(--text-muted);text-align:center;padding:12px 6px;">正在载入歌单…</p>';
+      return;
+    }
     railTrackList.innerHTML = playlist.map(function (t, i) {
       var activeCls = i === currentTrackIdx ? ' is-active' : '';
       return '<button class="track-row' + activeCls + '" type="button" role="listitem" data-tidx="' + i + '">' +
@@ -588,12 +470,12 @@
 
   function syncPlayerUI() {
     var playing = isTrackPlaying();
-    var track = playlist[currentTrackIdx] || DEMO_TRACK;
+    var track = playlist[currentTrackIdx] || EMPTY_TRACK;
     var playGlyph = trackLoading ? '···' : (playing ? '❚❚' : '▶');
     var artistText = trackLoading ? '正在缓冲音频…' : (track.artist || 'QYX Playlist');
 
     if (miniPlayer) {
-      miniPlayer.hidden = !playerActivated && !playing && reactMode !== 'system' && reactMode !== 'mic';
+      miniPlayer.hidden = !playerActivated && !playing && reactMode !== 'system';
       miniPlayer.classList.toggle('is-playing', playing);
     }
     if (mpTitle) mpTitle.textContent = trackLoading ? ('加载中 · ' + track.title) : track.title;
@@ -612,7 +494,7 @@
     if (dn) dn.textContent = track.title;
     if (da) da.textContent = artistText;
     var seek = document.getElementById('deckSeek');
-    if (seek) seek.disabled = Boolean(track.isDemo);
+    if (seek) seek.disabled = Boolean(track.isEmpty);
     insBody.querySelectorAll('.track-row').forEach(function (row) {
       row.classList.toggle('is-active', Number(row.getAttribute('data-tidx')) === currentTrackIdx);
     });
@@ -624,8 +506,8 @@
     }
     if (railTrackName) railTrackName.textContent = track.title;
     if (railTrackArtist) railTrackArtist.textContent = artistText;
-    if (railSeek) railSeek.disabled = Boolean(track.isDemo);
-    if (railDurTime && (!audioEl || !isFinite(audioEl.duration) || track.isDemo)) {
+    if (railSeek) railSeek.disabled = Boolean(track.isEmpty);
+    if (railDurTime && (!audioEl || !isFinite(audioEl.duration) || track.isEmpty)) {
       railDurTime.textContent = track.duration || '--:--';
     }
     if (railTrackList) {
@@ -684,7 +566,7 @@
     audioEl.addEventListener('timeupdate', function () {
       if (isSeeking) return;
       var curTrack = playlist[currentTrackIdx];
-      if (!curTrack || curTrack.isDemo) return;
+      if (!curTrack) return;
       var pct = (isFinite(audioEl.duration) && audioEl.duration > 0)
         ? String((audioEl.currentTime / audioEl.duration) * 100)
         : null;
@@ -722,7 +604,7 @@
     railSeek.addEventListener('blur', function () { isSeeking = false; });
     railSeek.addEventListener('input', function () {
       var ct = playlist[currentTrackIdx];
-      if (!ct || ct.isDemo) return;
+      if (!ct) return;
       if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
         var targetTime = (Number(railSeek.value) / 100) * audioEl.duration;
         if (railCurTime) railCurTime.textContent = formatSec(targetTime);
@@ -780,7 +662,7 @@
   }
 
   function updateMusicCounts() {
-    var realCount = playlist.filter(function (t) { return !t.isDemo; }).length;
+    var realCount = playlist.length;
     var dockM = document.getElementById('dockMusicCount');
     var railM = document.getElementById('railMusicMeta');
     if (dockM) dockM.textContent = realCount > 0 ? String(realCount) : '♪';
@@ -800,23 +682,21 @@
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (data) {
       var tracks = (data && Array.isArray(data.tracks)) ? data.tracks.filter(function (t) { return t && t.file; }) : [];
-      if (tracks.length) {
-        var prevTrack = playlist[currentTrackIdx];
-        var localTracks = playlist.filter(function (t) { return Boolean(t.localUrl); });
-        playlist = tracks.concat([DEMO_TRACK], localTracks);
-        if (playerActivated && prevTrack) {
-          var keepIdx = playlist.indexOf(prevTrack);
-          currentTrackIdx = keepIdx >= 0 ? keepIdx : 0;
-        } else {
-          currentTrackIdx = 0;
-        }
-        updateMusicCounts();
-        renderMusicRail();
-        if (activeNodeIdx >= 0 && Array.isArray(nodes) && nodes[activeNodeIdx] && nodes[activeNodeIdx].item.id === 'playlist') {
-          renderInspector(nodes[activeNodeIdx]);
-        }
-        syncPlayerUI();
+      var prevTrack = playlist[currentTrackIdx];
+      var localTracks = playlist.filter(function (t) { return Boolean(t.localUrl); });
+      playlist = tracks.concat(localTracks);
+      if (playerActivated && prevTrack) {
+        var keepIdx = playlist.indexOf(prevTrack);
+        currentTrackIdx = keepIdx >= 0 ? keepIdx : 0;
+      } else {
+        currentTrackIdx = 0;
       }
+      updateMusicCounts();
+      renderMusicRail();
+      if (activeNodeIdx >= 0 && Array.isArray(nodes) && nodes[activeNodeIdx] && nodes[activeNodeIdx].item.id === 'playlist') {
+        renderInspector(nodes[activeNodeIdx]);
+      }
+      syncPlayerUI();
     })
     .catch(function () {});
 
@@ -903,7 +783,7 @@
     {
       id: 'playlist', cat: 'music', tier: 'hero', isMusic: true,
       kicker: 'AUDIO / PLAYLIST & VISUALIZER', label: '我的歌单', sub: 'AUDIO REACTIVE', en: 'QYX AUDIO DECK',
-      desc: '在线播放你上传的歌曲，或直接接入电脑 / 麦克风音频，驱动 3D 球体与环形频谱随节奏实时跳动。'
+      desc: '在线播放你上传的歌曲，或直接接入电脑 / 标签页音频，驱动 3D 球体与液态流光日冕随节奏实时跳动。'
     },
     {
       id: 'about', cat: 'profile', tier: 'anchor', monogram: 'Q',
@@ -1216,9 +1096,9 @@
     insKicker.textContent = item.kicker;
 
     if (item.cat === 'music') {
-      var curTrack = playlist[currentTrackIdx] || DEMO_TRACK;
+      var curTrack = playlist[currentTrackIdx] || EMPTY_TRACK;
       var playing = isTrackPlaying();
-      var hasLiveAudio = !curTrack.isDemo && audioEl && audioEl.getAttribute('data-src') === getTrackSrc(curTrack);
+      var hasLiveAudio = !curTrack.isEmpty && audioEl && audioEl.getAttribute('data-src') === getTrackSrc(curTrack);
       var initPct = (hasLiveAudio && isFinite(audioEl.duration) && audioEl.duration > 0)
         ? ((audioEl.currentTime / audioEl.duration) * 100).toFixed(2)
         : '0';
@@ -1245,7 +1125,7 @@
             '</div>' +
           '</div>' +
           '<div class="deck-progress-wrap">' +
-            '<input class="deck-seek" id="deckSeek" type="range" min="0" max="100" step="0.1" value="' + initPct + '"' + (curTrack.isDemo ? ' disabled' : '') + ' aria-label="播放进度" />' +
+            '<input class="deck-seek" id="deckSeek" type="range" min="0" max="100" step="0.1" value="' + initPct + '"' + (curTrack.isEmpty ? ' disabled' : '') + ' aria-label="播放进度" />' +
             '<div class="deck-times"><span id="deckCurTime">' + initCur + '</span><span id="deckDurTime">' + escHtml(initDur) + '</span></div>' +
           '</div>' +
           '<div class="deck-controls">' +
@@ -1258,11 +1138,10 @@
           '</div>' +
         '</div>' +
         '<div class="react-box">' +
-          '<div class="react-box-head"><span>球体音频响应源</span><b id="reactStateBadge">' + (reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY') + '</b></div>' +
+          '<div class="react-box-head"><span>球体音频响应源</span><b id="reactStateBadge">' + (reactMode === 'system' ? 'SYSTEM LIVE' : reactMode === 'off' ? 'OFF' : 'WEB READY') + '</b></div>' +
           '<div class="react-modes">' +
             '<button class="react-mode-btn' + (reactMode === 'web' ? ' is-active' : '') + '" type="button" data-react="web">网页歌单</button>' +
             '<button class="react-mode-btn' + (reactMode === 'system' ? ' is-active' : '') + '" type="button" data-react="system">电脑/标签音</button>' +
-            '<button class="react-mode-btn' + (reactMode === 'mic' ? ' is-active' : '') + '" type="button" data-react="mic">麦克风拾音</button>' +
           '</div>' +
         '</div>' +
         '<div class="track-list">' + rowsHtml + '</div>' +
@@ -1289,7 +1168,7 @@
         dsk.addEventListener('blur', function () { isSeeking = false; });
         dsk.addEventListener('input', function () {
           var ct = playlist[currentTrackIdx];
-          if (!ct || ct.isDemo) return;
+          if (!ct) return;
           if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
             var targetTime = (Number(dsk.value) / 100) * audioEl.duration;
             var curEl = document.getElementById('deckCurTime');
@@ -2479,9 +2358,8 @@
         run: function () { selectNode(n.idx); }
       };
     }).concat([
-      { title: '播放 / 暂停歌单音乐', sub: '驱动 3D 球体与 64 段环形频谱实时跳动', tag: 'MUSIC', run: togglePlayPause },
+      { title: '播放 / 暂停歌单音乐', sub: '驱动 3D 球体与液态流光日冕实时跳动', tag: 'MUSIC', run: togglePlayPause },
       { title: '接入电脑 / 浏览器标签页音频律动', sub: '让球体跟随网易云 / B站 / Spotify 等音频跳动', tag: 'AUDIO', run: function () { setReactMode('system'); } },
-      { title: '开启麦克风环境拾音律动', sub: '通过麦克风实时捕捉电脑外放音乐', tag: 'MIC', run: function () { setReactMode('mic'); } },
       { title: '前往上传歌曲 / 管理歌单', sub: '使用 GitHub Token 上传 MP3/M4A/WAV 到仓库', tag: 'UPLOAD', run: function () { window.location.href = 'upload.html#music'; } },
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
