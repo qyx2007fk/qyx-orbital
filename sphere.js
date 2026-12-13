@@ -96,6 +96,7 @@
   var audioLowMid = 0;
   var audioMid = 0;
   var audioHigh = 0;
+  var audioPunch = 0;
   var prevBass = 0;
   var lastBeatAt = 0;
   var coronaAlpha = 0;
@@ -1951,7 +1952,7 @@
     var isRGB = Boolean(pal.isRGB);
     var cacheKey = (isLight ? 'L' : 'D') + paletteIdx;
 
-    // 0. Sample Real-Time Audio FFT Spectrum (4-Band Organic Smoothing, Zero GC!)
+    // 0. Sample Real-Time Audio FFT Spectrum (4-Band Expressive Smoothing + Beat Punch, Zero GC!)
     var audioActive = analyser && reactMode !== 'off' && (reactMode !== 'web' || isTrackPlaying());
     if (audioActive) {
       analyser.getByteFrequencyData(freqData);
@@ -1960,28 +1961,35 @@
       for (var lmi = 6; lmi < 16; lmi++) lmSum += freqData[lmi];
       for (var mi = 16; mi < 38; mi++) mSum += freqData[mi];
       for (var hi = 38; hi < 84; hi++) hSum += freqData[hi];
-      var bNow = bSum / (5 * 255);
-      var lmNow = lmSum / (10 * 255);
-      var mNow = mSum / (22 * 255);
-      var hNow = hSum / (46 * 255);
+      var bNow = Math.min(1, (bSum / (5 * 255)) * 1.18);
+      var lmNow = Math.min(1, (lmSum / (10 * 255)) * 1.35);
+      var mNow = Math.min(1, (mSum / (22 * 255)) * 1.65);
+      var hNow = Math.min(1, (hSum / (46 * 255)) * 2.1);
 
-      audioBass += (bNow - audioBass) * 0.085;
-      audioLowMid += (lmNow - audioLowMid) * 0.08;
-      audioMid += (mNow - audioMid) * 0.085;
-      audioHigh += (hNow - audioHigh) * 0.1;
+      audioBass += (bNow - audioBass) * 0.14;
+      audioLowMid += (lmNow - audioLowMid) * 0.13;
+      audioMid += (mNow - audioMid) * 0.14;
+      audioHigh += (hNow - audioHigh) * 0.16;
 
-      // Calm Beat Detection -> Gentle Shockwave (lower frequency, no jitter)
-      if (bNow - prevBass > 0.24 && bNow > 0.56 && (ts - lastBeatAt) > 780) {
+      var deltaB = bNow - prevBass;
+      if (deltaB > 0.08 && bNow > 0.34) {
+        audioPunch = Math.min(1, audioPunch + deltaB * 2.2);
+      }
+      audioPunch *= 0.89;
+
+      // Expressive Beat Detection -> Radiant Shockwave Ring
+      if (deltaB > 0.15 && bNow > 0.46 && (ts - lastBeatAt) > 540) {
         lastBeatAt = ts;
         var beatCol = isRGB ? ('hsl(' + Math.round(rgbHue) + ',98%,66%)') : pal.bright;
-        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.29 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.36, color: beatCol });
+        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.29 * zoom, maxR: Math.min(W, H) * 0.50 * zoom, alpha: 0.58, color: beatCol });
       }
       prevBass = bNow;
     } else {
-      audioBass *= 0.92;
-      audioLowMid *= 0.92;
-      audioMid *= 0.92;
-      audioHigh *= 0.92;
+      audioBass *= 0.9;
+      audioLowMid *= 0.9;
+      audioMid *= 0.9;
+      audioHigh *= 0.9;
+      audioPunch *= 0.86;
       prevBass = 0;
     }
 
@@ -2033,7 +2041,7 @@
     var cx = W * 0.5 + centerOffsetX;
     var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.15 : 0);
     var baseRadius = Math.min(W, H) * (W <= 820 ? 0.34 : 0.315) * zoom;
-    var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.055);
+    var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.095 + audioPunch * 0.04);
     var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
     var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
@@ -2096,46 +2104,46 @@
       drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -ringPhase * 0.78 + 2.1, ringColB, pulseColB);
     }
 
-    // 2.5 Layered Liquid-Silk Aurora Corona (3 Organic Phase-Shifted Harmonic Veils Filled Against Planet Surface!)
+    // 2.5 Layered Liquid-Silk Aurora Corona (3 Vivid Organic Harmonic Veils Filled Against Planet Surface!)
     var totalEnergy = audioBass + audioLowMid + audioMid + audioHigh;
-    var targetCorona = (audioActive && totalEnergy > 0.012) ? Math.min(1, 0.38 + totalEnergy * 0.55) : 0;
-    coronaAlpha += (targetCorona - coronaAlpha) * 0.065;
+    var targetCorona = (audioActive && totalEnergy > 0.01) ? Math.min(1, 0.52 + totalEnergy * 0.55) : 0;
+    coronaAlpha += (targetCorona - coronaAlpha) * 0.1;
     if (coronaAlpha > 0.01) {
-      coronaPhase += dt * (0.00075 + audioMid * 0.0014 + audioBass * 0.0009);
-      var rInner = radius * 0.986;
-      var maxReach = radius * (0.16 + audioBass * 0.16 + audioMid * 0.10);
-      var baseSpinOff = rotY * 0.35;
+      coronaPhase += dt * (0.00105 + audioMid * 0.0024 + audioBass * 0.0018 + audioPunch * 0.002);
+      var rInner = radius * 0.985;
+      var punchLift = audioPunch * 0.065;
+      var maxReach = radius * (0.24 + audioBass * 0.28 + audioMid * 0.18 + punchLift);
+      var baseSpinOff = rotY * 0.38;
 
-      // Subtle atmospheric rim glow fused onto the planet edge
       ctx.save();
       if (!isLight) ctx.globalCompositeOperation = 'lighter';
 
-      // 3 overlapping counter-flowing C-infinity smooth silk waves (outer veil -> mid silk -> inner radiant ribbon)
+      // 3 overlapping counter-flowing C-infinity smooth silk waves (outer nebula -> mid silk -> inner radiant ribbon)
       var layers = [
-        // [speedDir, baseLift, a2, a3, a5, a7, phaseOff, fillAlpha, strokeAlpha, strokeW, mode]
-        [ 0.72, 0.058, 0.056 * audioBass + 0.014, 0.044 * audioLowMid + 0.012, 0.024 * audioMid, 0.010 * audioHigh, 0.0,  isLight ? 0.20 : 0.24, 0.0,  0,    0],
-        [-0.95, 0.036, 0.044 * audioLowMid + 0.010, 0.050 * audioBass + 0.010, 0.034 * audioMid, 0.016 * audioHigh, 2.09, isLight ? 0.24 : 0.26, 0.52, 1.35, 1],
-        [ 1.28, 0.018, 0.028 * audioMid + 0.007, 0.036 * audioLowMid + 0.008, 0.038 * audioHigh + 0.008, 0.022 * audioMid, 4.18, isLight ? 0.22 : 0.24, 0.78, 1.05, 2]
+        // [speedDir, baseLift, a2, a3, a5, a7, phaseOff, fillAlpha, strokeAlpha, strokeW]
+        [ 0.78, 0.085 + punchLift * 0.85, 0.125 * audioBass + 0.022, 0.098 * audioLowMid + 0.018, 0.052 * audioMid, 0.022 * audioHigh, 0.0,  isLight ? 0.28 : 0.34, 0.42, 1.25],
+        [-1.08, 0.052 + punchLift * 0.65, 0.098 * audioLowMid + 0.016, 0.115 * audioBass + 0.018, 0.078 * audioMid, 0.036 * audioHigh, 2.09, isLight ? 0.34 : 0.40, 0.78, 1.85],
+        [ 1.42, 0.028 + punchLift * 0.45, 0.065 * audioMid + 0.012, 0.082 * audioLowMid + 0.014, 0.088 * audioHigh + 0.014, 0.048 * audioMid, 4.18, isLight ? 0.30 : 0.36, 0.95, 1.5]
       ];
 
       for (var li = 0; li < 3; li++) {
         var L = layers[li];
-        var ph = coronaPhase * L[0] + L[6] + baseSpinOff * (li === 1 ? -0.6 : 0.7);
+        var ph = coronaPhase * L[0] + L[6] + baseSpinOff * (li === 1 ? -0.65 : 0.75);
         var ph2 = ph * 1.15;
-        var ph3 = -ph * 0.85 + L[6];
-        var ph5 = ph * 1.45 + 1.3;
-        var ph7 = -ph * 1.7 + 2.6;
+        var ph3 = -ph * 0.88 + L[6];
+        var ph5 = ph * 1.5 + 1.3;
+        var ph7 = -ph * 1.75 + 2.6;
         var baseL = L[1], a2 = L[2], a3 = L[3], a5 = L[4], a7 = L[5];
 
         for (var wi = 0; wi < WAVE_SEGS; wi++) {
           var th = (wi / WAVE_SEGS) * Math.PI * 2;
-          // Smooth organic multi-harmonic wave (always >= 0 above planet surface, zero sharp spikes!)
+          // Smooth expressive multi-harmonic wave (always >= 0 above planet surface, zero jagged spikes!)
           var harmonic =
-            a2 * (0.55 + 0.45 * Math.sin(2 * th + ph2)) +
-            a3 * (0.55 + 0.45 * Math.cos(3 * th + ph3)) +
+            a2 * (0.52 + 0.48 * Math.sin(2 * th + ph2)) +
+            a3 * (0.52 + 0.48 * Math.cos(3 * th + ph3)) +
             a5 * (0.50 + 0.50 * Math.sin(5 * th + ph5)) +
             a7 * (0.50 + 0.50 * Math.cos(7 * th + ph7));
-          var rWave = rInner + radius * (baseL + harmonic) * (0.55 + coronaAlpha * 0.45);
+          var rWave = rInner + radius * (baseL + harmonic) * (0.45 + coronaAlpha * 0.55);
           waveX[wi] = cx + waveCos[wi] * rWave;
           waveY[wi] = cy + waveSin[wi] * rWave;
         }
@@ -2143,7 +2151,7 @@
         var mx0 = (waveX[WAVE_SEGS - 1] + waveX[0]) * 0.5;
         var my0 = (waveY[WAVE_SEGS - 1] + waveY[0]) * 0.5;
 
-        // 1) Smooth filled silk band anchored directly onto the planet surface
+        // 1) Rich filled silk band anchored directly onto the planet surface
         ctx.beginPath();
         ctx.moveTo(mx0, my0);
         for (var ci = 0; ci < WAVE_SEGS; ci++) {
@@ -2154,72 +2162,70 @@
         ctx.moveTo(cx + rInner, cy);
         ctx.arc(cx, cy, rInner, 0, Math.PI * 2, true);
 
-        var rOuterGrad = rInner + Math.max(24, maxReach * (1.25 - li * 0.16));
-        var grad = ctx.createRadialGradient(cx, cy, rInner * 0.97, cx, cy, rOuterGrad);
+        var rOuterGrad = rInner + Math.max(36, maxReach * (1.38 - li * 0.14));
+        var grad = ctx.createRadialGradient(cx, cy, rInner * 0.96, cx, cy, rOuterGrad);
         if (isRGB) {
           var hLayer = Math.round((rgbHue + li * 115) % 360);
-          var hTip = (hLayer + 68) % 360;
-          grad.addColorStop(0.0, 'hsla(' + hLayer + ', 96%, 62%, 0.92)');
-          grad.addColorStop(0.48, 'hsla(' + hTip + ', 95%, 60%, 0.46)');
-          grad.addColorStop(1.0, 'hsla(' + hTip + ', 95%, 56%, 0)');
+          var hTip = (hLayer + 72) % 360;
+          grad.addColorStop(0.0, 'hsla(' + hLayer + ', 98%, 64%, 0.95)');
+          grad.addColorStop(0.55, 'hsla(' + hTip + ', 96%, 60%, 0.58)');
+          grad.addColorStop(1.0, 'hsla(' + hTip + ', 95%, 56%, 0.04)');
         } else if (li === 0) {
           grad.addColorStop(0.0, pal.secondary);
-          grad.addColorStop(0.55, pal.ringB);
+          grad.addColorStop(0.6, pal.ringB);
           grad.addColorStop(1.0, 'rgba(0,0,0,0)');
         } else if (li === 1) {
           grad.addColorStop(0.0, pal.primary);
-          grad.addColorStop(0.55, pal.ringA);
+          grad.addColorStop(0.62, pal.ringA);
           grad.addColorStop(1.0, 'rgba(0,0,0,0)');
         } else {
           grad.addColorStop(0.0, pal.bright);
-          grad.addColorStop(0.52, pal.ringA);
+          grad.addColorStop(0.58, pal.ringA);
           grad.addColorStop(1.0, 'rgba(0,0,0,0)');
         }
 
         ctx.fillStyle = grad;
-        ctx.globalAlpha = L[7] * coronaAlpha;
+        ctx.globalAlpha = Math.min(0.62, (L[7] + audioBass * 0.14 + audioPunch * 0.1) * coronaAlpha);
         ctx.fill('evenodd');
 
-        // 2) Delicate luminous specular filament tracing the outer crest of layers 1 & 2
-        if (L[8] > 0) {
-          ctx.beginPath();
-          ctx.moveTo(mx0, my0);
-          for (var ci2 = 0; ci2 < WAVE_SEGS; ci2++) {
-            var cn2 = (ci2 + 1) % WAVE_SEGS;
-            ctx.quadraticCurveTo(waveX[ci2], waveY[ci2], (waveX[ci2] + waveX[cn2]) * 0.5, (waveY[ci2] + waveY[cn2]) * 0.5);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = isRGB
-            ? (li === 1 ? rgbGrad : ('hsl(' + Math.round((rgbHue + 55) % 360) + ', 98%, 74%)'))
-            : (li === 1 ? pal.primary : pal.bright);
-          ctx.lineWidth = L[9];
-          ctx.globalAlpha = L[8] * coronaAlpha * (isLight ? 0.65 : 1);
-          ctx.stroke();
+        // 2) Luminous specular filament tracing each wave crest
+        ctx.beginPath();
+        ctx.moveTo(mx0, my0);
+        for (var ci2 = 0; ci2 < WAVE_SEGS; ci2++) {
+          var cn2 = (ci2 + 1) % WAVE_SEGS;
+          ctx.quadraticCurveTo(waveX[ci2], waveY[ci2], (waveX[ci2] + waveX[cn2]) * 0.5, (waveY[ci2] + waveY[cn2]) * 0.5);
         }
+        ctx.closePath();
+        ctx.strokeStyle = isRGB
+          ? (li === 0 ? ('hsl(' + Math.round((rgbHue + 210) % 360) + ', 96%, 66%)') : li === 1 ? rgbGrad : ('hsl(' + Math.round((rgbHue + 55) % 360) + ', 98%, 76%)'))
+          : (li === 0 ? pal.secondary : li === 1 ? pal.primary : pal.bright);
+        ctx.lineWidth = L[9] + audioBass * 0.7;
+        ctx.globalAlpha = Math.min(1, L[8] * coronaAlpha * (isLight ? 0.72 : 1));
+        ctx.stroke();
       }
 
-      // Soft breathing atmospheric ring right along the planet's rim to fuse orb & aurora
+      // Radiant atmospheric ring fused along the planet's rim
       ctx.beginPath();
       ctx.arc(cx, cy, rInner + 0.8, 0, Math.PI * 2);
       ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
-      ctx.lineWidth = 1.6 + audioBass * 2.2;
-      ctx.globalAlpha = (0.24 + audioBass * 0.34) * coronaAlpha;
+      ctx.lineWidth = 2.0 + audioBass * 4.2 + audioPunch * 2.4;
+      ctx.globalAlpha = Math.min(0.95, (0.36 + audioBass * 0.46 + audioPunch * 0.25) * coronaAlpha);
       ctx.stroke();
       ctx.restore();
       ctx.globalAlpha = 1;
     }
 
-    // 3. Project 168 Geodesic Vertices (with Calm Audio Spherical Harmonic Undulation)
+    // 3. Project 168 Geodesic Vertices (with Expressive Audio Spherical Harmonic Undulation)
     var tMesh = meshT[shapeIdx];
     var blast = 1 + radialForce * 0.9;
-    var waveT = (ts || 0) * 0.0024;
+    var waveT = (ts || 0) * 0.003;
     for (var i = 0; i < MESH_COUNT; i++) {
       var i3 = i * 3;
       meshC[i3] += (tMesh[i3] - meshC[i3]) * 0.08;
       meshC[i3 + 1] += (tMesh[i3 + 1] - meshC[i3 + 1]) * 0.08;
       meshC[i3 + 2] += (tMesh[i3 + 2] - meshC[i3 + 2]) * 0.08;
 
-      var ripple = audioMid > 0.01 ? (1 + audioMid * 0.065 * Math.sin(i * 0.36 + waveT)) : 1;
+      var ripple = (audioMid + audioBass) > 0.01 ? (1 + (audioMid * 0.125 + audioBass * 0.055) * Math.sin(i * 0.36 + waveT)) : 1;
       var scV = blast * ripple;
       var x = meshC[i3] * scV, y = meshC[i3 + 1] * scV, z = meshC[i3 + 2] * scV;
       var x1 = x * cosY + z * sinY;
