@@ -1703,6 +1703,10 @@
     var targetShift = playMode ? 0 : (activeNodeIdx !== -1 ? inspectOffset : idleOffset);
     centerOffsetX += (targetShift - centerOffsetX) * 0.085;
 
+    if (audioActive && autoSpin && !dragging) {
+      focusActive = false;
+    }
+
     if (focusActive) {
       rotY += (targetRotY - rotY) * 0.095;
       rotX += (targetRotX - rotX) * 0.095;
