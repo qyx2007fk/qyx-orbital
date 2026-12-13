@@ -49,6 +49,22 @@
   var mpTitle = document.getElementById('mpTitle');
   var mpMode = document.getElementById('mpMode');
 
+  // Right Main-Page Playlist Dock elements
+  var musicRail = document.getElementById('musicRail');
+  var railTrackName = document.getElementById('railTrackName');
+  var railTrackArtist = document.getElementById('railTrackArtist');
+  var railPlayBtn = document.getElementById('railPlayBtn');
+  var railPrevBtn = document.getElementById('railPrevBtn');
+  var railNextBtn = document.getElementById('railNextBtn');
+  var railSeek = document.getElementById('railSeek');
+  var railCurTime = document.getElementById('railCurTime');
+  var railDurTime = document.getElementById('railDurTime');
+  var railVol = document.getElementById('railVol');
+  var railReactBadge = document.getElementById('railReactBadge');
+  var railTrackList = document.getElementById('railTrackList');
+  var railPickLocal = document.getElementById('railPickLocal');
+  var railLocalAudioInput = document.getElementById('railLocalAudioInput');
+
   // Mini-game HUD elements
   var gameHud = document.getElementById('gameHud');
   var gmScoreEl = document.getElementById('gmScore');
@@ -83,8 +99,6 @@
   var lastBeatAt = 0;
   var SPEC_BARS = 96;
   var specSmooth = new Float32Array(SPEC_BARS);
-  var specX = new Float32Array(SPEC_BARS);
-  var specY = new Float32Array(SPEC_BARS);
 
   var PENTATONIC = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
 
@@ -213,7 +227,15 @@
     if (mpMode) {
       mpMode.textContent = reactMode === 'system' ? 'SYS' : reactMode === 'mic' ? 'MIC' : 'WEB';
     }
-    if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+    if (railReactBadge) {
+      railReactBadge.textContent = reactMode === 'system' ? 'SYS LIVE' : reactMode === 'mic' ? 'MIC LIVE' : reactMode === 'off' ? 'OFF' : (isTrackPlaying() ? 'WEB LIVE' : 'WEB');
+    }
+    if (musicRail) {
+      musicRail.querySelectorAll('.react-mode-btn').forEach(function (b) {
+        b.classList.toggle('is-active', b.getAttribute('data-react') === reactMode);
+      });
+    }
+    if (activeNodeIdx >= 0 && Array.isArray(nodes) && nodes[activeNodeIdx] && nodes[activeNodeIdx].item.id === 'playlist') {
       var btns = insBody.querySelectorAll('.react-mode-btn');
       btns.forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-react') === reactMode); });
       var st = document.getElementById('reactStateBadge');
@@ -442,6 +464,12 @@
     }
     if (curEl) curEl.textContent = '00:00';
     if (durEl && durLabel) durEl.textContent = durLabel;
+    if (railSeek) {
+      railSeek.value = '0';
+      railSeek.disabled = durLabel === '∞';
+    }
+    if (railCurTime) railCurTime.textContent = '00:00';
+    if (railDurTime && durLabel) railDurTime.textContent = durLabel;
   }
 
   function playTrackAt(index, forceReload) {
@@ -527,9 +555,29 @@
     }
   }
 
+  function renderMusicRail() {
+    if (!railTrackList) return;
+    railTrackList.innerHTML = playlist.map(function (t, i) {
+      var activeCls = i === currentTrackIdx ? ' is-active' : '';
+      return '<button class="track-row' + activeCls + '" type="button" role="listitem" data-tidx="' + i + '">' +
+        '<span class="track-row-left"><span class="track-no">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<span class="track-meta"><b>' + escHtml(t.title) + '</b><small>' + escHtml(t.artist || 'QYX') + '</small></span></span>' +
+        '<span class="track-dur">' + escHtml(t.duration || 'AUDIO') + '</span></button>';
+    }).join('');
+    railTrackList.querySelectorAll('.track-row').forEach(function (row) {
+      row.addEventListener('click', function () {
+        var idx = Number(row.getAttribute('data-tidx'));
+        if (idx === currentTrackIdx && playerActivated) togglePlayPause();
+        else playTrackAt(idx, false);
+      });
+    });
+  }
+
   function syncPlayerUI() {
     var playing = isTrackPlaying();
     var track = playlist[currentTrackIdx] || DEMO_TRACK;
+    var playGlyph = trackLoading ? '···' : (playing ? '❚❚' : '▶');
+    var artistText = trackLoading ? '正在缓冲音频…' : (track.artist || 'QYX Playlist');
 
     if (miniPlayer) {
       miniPlayer.hidden = !playerActivated && !playing && reactMode !== 'system' && reactMode !== 'mic';
@@ -543,18 +591,35 @@
 
     var deckBtn = document.getElementById('deckPlayBtn');
     if (deckBtn) {
-      deckBtn.textContent = trackLoading ? '···' : (playing ? '❚❚' : '▶');
+      deckBtn.textContent = playGlyph;
       deckBtn.classList.toggle('is-loading', trackLoading);
     }
     var dn = document.getElementById('deckTrackName');
     var da = document.getElementById('deckTrackArtist');
     if (dn) dn.textContent = track.title;
-    if (da) da.textContent = trackLoading ? '正在缓冲音频…' : (track.artist || 'QYX Playlist');
+    if (da) da.textContent = artistText;
     var seek = document.getElementById('deckSeek');
     if (seek) seek.disabled = Boolean(track.isDemo);
     insBody.querySelectorAll('.track-row').forEach(function (row) {
       row.classList.toggle('is-active', Number(row.getAttribute('data-tidx')) === currentTrackIdx);
     });
+
+    // Sync Right Main-Page Playlist Dock
+    if (railPlayBtn) {
+      railPlayBtn.textContent = playGlyph;
+      railPlayBtn.classList.toggle('is-loading', trackLoading);
+    }
+    if (railTrackName) railTrackName.textContent = track.title;
+    if (railTrackArtist) railTrackArtist.textContent = artistText;
+    if (railSeek) railSeek.disabled = Boolean(track.isDemo);
+    if (railDurTime && (!audioEl || !isFinite(audioEl.duration) || track.isDemo)) {
+      railDurTime.textContent = track.duration || '--:--';
+    }
+    if (railTrackList) {
+      railTrackList.querySelectorAll('.track-row').forEach(function (row) {
+        row.classList.toggle('is-active', Number(row.getAttribute('data-tidx')) === currentTrackIdx);
+      });
+    }
 
     syncReactUI();
   }
@@ -584,9 +649,11 @@
       syncPlayerUI();
     });
     audioEl.addEventListener('loadedmetadata', function () {
-      var durEl = document.getElementById('deckDurTime');
-      if (durEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
-        durEl.textContent = formatSec(audioEl.duration);
+      if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+        var durText = formatSec(audioEl.duration);
+        var durEl = document.getElementById('deckDurTime');
+        if (durEl) durEl.textContent = durText;
+        if (railDurTime) railDurTime.textContent = durText;
       }
     });
     audioEl.addEventListener('error', function () {
@@ -605,16 +672,20 @@
       if (isSeeking) return;
       var curTrack = playlist[currentTrackIdx];
       if (!curTrack || curTrack.isDemo) return;
+      var pct = (isFinite(audioEl.duration) && audioEl.duration > 0)
+        ? String((audioEl.currentTime / audioEl.duration) * 100)
+        : null;
+      var curText = formatSec(audioEl.currentTime);
+      var durText = (isFinite(audioEl.duration) && audioEl.duration > 0) ? formatSec(audioEl.duration) : null;
       var seek = document.getElementById('deckSeek');
       var curEl = document.getElementById('deckCurTime');
       var durEl = document.getElementById('deckDurTime');
-      if (seek && isFinite(audioEl.duration) && audioEl.duration > 0) {
-        seek.value = String((audioEl.currentTime / audioEl.duration) * 100);
-      }
-      if (curEl) curEl.textContent = formatSec(audioEl.currentTime);
-      if (durEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
-        durEl.textContent = formatSec(audioEl.duration);
-      }
+      if (seek && pct !== null) seek.value = pct;
+      if (curEl) curEl.textContent = curText;
+      if (durEl && durText) durEl.textContent = durText;
+      if (railSeek && pct !== null) railSeek.value = pct;
+      if (railCurTime) railCurTime.textContent = curText;
+      if (railDurTime && durText) railDurTime.textContent = durText;
     });
   }
 
@@ -624,6 +695,48 @@
     mpOpenPlaylist.addEventListener('click', function () {
       var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
       if (plNode) selectNode(plNode.idx);
+    });
+  }
+
+  // Bind Right Main-Page Playlist Dock controls
+  if (railPlayBtn) railPlayBtn.addEventListener('click', togglePlayPause);
+  if (railPrevBtn) railPrevBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx - 1, false); });
+  if (railNextBtn) railNextBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1, false); });
+  if (railSeek) {
+    railSeek.addEventListener('pointerdown', function () { isSeeking = true; });
+    railSeek.addEventListener('pointerup', function () { isSeeking = false; });
+    railSeek.addEventListener('pointercancel', function () { isSeeking = false; });
+    railSeek.addEventListener('blur', function () { isSeeking = false; });
+    railSeek.addEventListener('input', function () {
+      var ct = playlist[currentTrackIdx];
+      if (!ct || ct.isDemo) return;
+      if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) {
+        var targetTime = (Number(railSeek.value) / 100) * audioEl.duration;
+        if (railCurTime) railCurTime.textContent = formatSec(targetTime);
+        audioEl.currentTime = targetTime;
+      }
+    });
+    railSeek.addEventListener('change', function () { isSeeking = false; });
+  }
+  if (railVol) {
+    railVol.value = String(masterVol);
+    railVol.addEventListener('input', function () {
+      masterVol = Number(railVol.value);
+      if (audioEl) audioEl.volume = masterVol;
+      var dvl = document.getElementById('deckVol');
+      if (dvl) dvl.value = String(masterVol);
+    });
+  }
+  if (musicRail) {
+    musicRail.querySelectorAll('.react-mode-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setReactMode(b.getAttribute('data-react')); });
+    });
+  }
+  if (railPickLocal && railLocalAudioInput) {
+    railPickLocal.addEventListener('click', function () { railLocalAudioInput.click(); });
+    railLocalAudioInput.addEventListener('change', function () {
+      addLocalAudioFiles(railLocalAudioInput.files);
+      railLocalAudioInput.value = '';
     });
   }
 
@@ -644,7 +757,8 @@
     });
     if (added > 0) {
       updateMusicCounts();
-      if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+      renderMusicRail();
+      if (activeNodeIdx >= 0 && Array.isArray(nodes) && nodes[activeNodeIdx] && nodes[activeNodeIdx].item.id === 'playlist') {
         renderInspector(nodes[activeNodeIdx]);
       }
       playTrackAt(playlist.length - added, true);
@@ -658,12 +772,15 @@
     var railM = document.getElementById('railMusicMeta');
     if (dockM) dockM.textContent = realCount > 0 ? String(realCount) : '♪';
     if (railM) railM.textContent = realCount > 0 ? (realCount + ' 首歌曲 · 音频律动') : '音频律动 · 可上传歌曲';
-    var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
+    var plNode = Array.isArray(nodes) ? nodes.find(function (n) { return n.item.id === 'playlist'; }) : null;
     if (plNode && plNode.el) {
       var sub = plNode.el.querySelector('.s-node-sub');
       if (sub) sub.textContent = realCount > 0 ? (realCount + ' TRACKS') : 'AUDIO REACTIVE';
     }
   }
+
+  renderMusicRail();
+  syncPlayerUI();
 
   // Fetch uploaded tracks from music/index.json (preserve any local or currently playing track)
   fetch('music/index.json?v=' + Date.now(), { cache: 'no-cache' })
@@ -681,7 +798,8 @@
           currentTrackIdx = 0;
         }
         updateMusicCounts();
-        if (activeNodeIdx !== -1 && nodes[activeNodeIdx].item.id === 'playlist') {
+        renderMusicRail();
+        if (activeNodeIdx >= 0 && Array.isArray(nodes) && nodes[activeNodeIdx] && nodes[activeNodeIdx].item.id === 'playlist') {
           renderInspector(nodes[activeNodeIdx]);
         }
         syncPlayerUI();
@@ -1171,6 +1289,7 @@
       if (dvl) dvl.addEventListener('input', function () {
         masterVol = Number(dvl.value);
         if (audioEl) audioEl.volume = masterVol;
+        if (railVol) railVol.value = String(masterVol);
       });
       if (pla && lai) {
         pla.addEventListener('click', function () { lai.click(); });
@@ -1872,7 +1991,7 @@
     radialForce += radialVel;
 
     zoom += (targetZoom - zoom) * 0.085;
-    var idleOffset = (W > 1100 && !playMode) ? Math.min(W * 0.095, 118) : 0;
+    var idleOffset = 0;
     var inspectOffset = W > 820 ? -Math.min(W * 0.16, 205) : 0;
     var targetShift = playMode ? 0 : (activeNodeIdx !== -1 ? inspectOffset : idleOffset);
     centerOffsetX += (targetShift - centerOffsetX) * 0.085;
@@ -1962,7 +2081,7 @@
       drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -ringPhase * 0.78 + 2.1, ringColB, pulseColB);
     }
 
-    // 2.5 Full-360° Perimeter Dancing Spectrum Lines + Closed Wave Halo (2 batched stroke calls!)
+    // 2.5 Full-360° Independent Perimeter Dancing Spectrum Lines (1 batched stroke call, NO connecting ribbon!)
     var totalEnergy = audioBass + audioMid + audioHigh;
     if (audioActive && totalEnergy > 0.008) {
       var rBase = radius * 1.015;
@@ -1971,14 +2090,14 @@
       var halfSeg = SPEC_BARS >> 2; // 24 bars per quadrant, mirrored seamlessly around full 360°
 
       ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
-      ctx.lineWidth = isRGB ? 2.0 : 1.65;
+      ctx.lineWidth = isRGB ? 2.1 : 1.75;
       ctx.lineCap = 'round';
-      ctx.globalAlpha = isRGB ? 0.9 : 0.78;
+      ctx.globalAlpha = isRGB ? 0.92 : 0.82;
       ctx.beginPath();
 
       for (var bi2 = 0; bi2 < SPEC_BARS; bi2++) {
         var ang = (bi2 / SPEC_BARS) * Math.PI * 2 - Math.PI * 0.5 + drift;
-        // 4-fold mirrored mapping over active musical bins (1..30) so EVERY degree around the planet dances
+        // 4-fold mirrored mapping over active musical bins (1..28) so EVERY degree around the planet dances
         var qPos = bi2 % halfSeg;
         var quad = (bi2 / halfSeg) | 0;
         var mir = (quad & 1) === 0 ? qPos : (halfSeg - 1 - qPos);
@@ -1995,27 +2114,9 @@
         var inLen = 2 + amp * radius * 0.045;
         var ca = Math.cos(ang), sa = Math.sin(ang);
 
-        var x0 = cx + ca * (rBase - inLen);
-        var y0 = cy + sa * (rBase - inLen);
-        var x1 = cx + ca * (rBase + outLen);
-        var y1 = cy + sa * (rBase + outLen);
-        specX[bi2] = x1;
-        specY[bi2] = y1;
-
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
+        ctx.moveTo(cx + ca * (rBase - inLen), cy + sa * (rBase - inLen));
+        ctx.lineTo(cx + ca * (rBase + outLen), cy + sa * (rBase + outLen));
       }
-      ctx.stroke();
-
-      // Continuous closed perimeter ribbon tracing all 96 dancing tips around the entire planet
-      ctx.lineWidth = isRGB ? 1.35 : 1.1;
-      ctx.globalAlpha = isRGB ? 0.58 : 0.44;
-      ctx.beginPath();
-      for (var wi = 0; wi < SPEC_BARS; wi++) {
-        if (wi === 0) ctx.moveTo(specX[0], specY[0]);
-        else ctx.lineTo(specX[wi], specY[wi]);
-      }
-      ctx.closePath();
       ctx.stroke();
       ctx.globalAlpha = 1;
     } else {
