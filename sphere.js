@@ -22,6 +22,7 @@
   var paletteBtn = document.getElementById('paletteBtn');
   var paletteSwatch = document.getElementById('paletteSwatch');
   var paletteLabel = document.getElementById('paletteLabel');
+  var labelsToggle = document.getElementById('labelsToggle');
   var spinToggle = document.getElementById('spinToggle');
   var spinSpeedEl = document.getElementById('spinSpeed');
   var spinSpeedValEl = document.getElementById('spinSpeedVal');
@@ -1528,13 +1529,29 @@
   /* ---------------------------------------------------------
      8. Camera Controls, Speed Regulator, Morphing & Cached Orb
      --------------------------------------------------------- */
-  var shapeIdx = 0, autoSpin = true, spinSpeed = 1.0;
+  var shapeIdx = 0, autoSpin = true, spinSpeed = 1.0, labelsVisible = true;
   var rotX = 0.14, rotY = -0.16, velX = 0, velY = 0.0022;
   var zoom = 1.0, targetZoom = 1.0;
   var focusActive = false, targetRotX = 0, targetRotY = 0, centerOffsetX = 0;
   var ringPhase = 0, lastFrameTs = 0;
 
   var SPEED_PRESETS = [1.0, 2.0, 3.5, -1.5, 0.4];
+
+  function setLabelsVisible(show, persist, showToast) {
+    labelsVisible = Boolean(show);
+    if (appEl) appEl.classList.toggle('is-labels-hidden', !labelsVisible);
+    if (labelsToggle) {
+      labelsToggle.classList.toggle('is-labels-off', !labelsVisible);
+      labelsToggle.setAttribute('aria-pressed', String(!labelsVisible));
+      labelsToggle.title = labelsVisible ? '隐藏星球标签' : '显示星球标签';
+    }
+    if (persist !== false) {
+      try { localStorage.setItem('qyx-labels-visible-v1', labelsVisible ? '1' : '0'); } catch (e) {}
+    }
+    if (showToast && window.QYX) {
+      window.QYX.toast(labelsVisible ? '✦ 已显示星球标签' : '✦ 已隐藏星球标签（纯净视角）');
+    }
+  }
 
   function syncSpinIcons() {
     if (!spinToggle) return;
@@ -1772,6 +1789,12 @@
   if (morphBtn) morphBtn.addEventListener('click', morphShape);
   if (pulseBtn) pulseBtn.addEventListener('click', function () { triggerGravityPulse(W * 0.5 + centerOffsetX, H * 0.5, true); });
 
+  if (labelsToggle) {
+    labelsToggle.addEventListener('click', function () {
+      setLabelsVisible(!labelsVisible, true, true);
+      playNoteIdx(labelsVisible ? 5 : 2, 0.045);
+    });
+  }
   if (spinToggle) {
     spinToggle.addEventListener('click', function () {
       var wasPaused = !autoSpin || spinSpeed === 0;
@@ -1821,9 +1844,12 @@
     var savedSpd = localStorage.getItem('qyx-spin-speed-v1');
     if (savedSpd !== null && savedSpd !== '') setSpinSpeed(Number(savedSpd), false, false);
     else setSpinSpeed(1.0, false, false);
+    var savedLbl = localStorage.getItem('qyx-labels-visible-v1');
+    setLabelsVisible(savedLbl !== '0', false, false);
   } catch (e) {
     applyPalette(0, false);
     setSpinSpeed(1.0, false, false);
+    setLabelsVisible(true, false, false);
   }
 
   /* ---------------------------------------------------------
@@ -2039,8 +2065,8 @@
     ringPhase += dt * (0.00055 + audioMid * 0.00022) * (autoSpin ? (spinSpeed === 0 ? 0.15 : spinSpeed) : 0);
 
     var cx = W * 0.5 + centerOffsetX;
-    var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.15 : 0);
-    var baseRadius = Math.min(W, H) * (W <= 820 ? 0.34 : 0.315) * zoom;
+    var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.16 : 0) + (W <= 640 && activeNodeIdx === -1 ? 10 : 0);
+    var baseRadius = Math.min(W, H) * (W <= 640 ? 0.355 : (W <= 820 ? 0.34 : 0.315)) * zoom;
     var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.095 + audioPunch * 0.04);
     var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
     var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
@@ -2299,7 +2325,7 @@
       nd.sz = nz2;
     }
 
-    if (!playMode) {
+    if (!playMode && labelsVisible) {
       ctx.strokeStyle = isRGB ? rgbGradSoft : pal.ringA;
       ctx.lineWidth = isRGB ? 1.3 : 1.1;
       ctx.beginPath();
@@ -2460,6 +2486,7 @@
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
       { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 17 个节点同步实时形变', tag: '3D', run: morphShape },
+      { title: '显示 / 隐藏星球上的全部标签', sub: '一键切换纯净星球视角或显示 17 个节点标签', tag: 'VIEW', run: function () { setLabelsVisible(!labelsVisible, true, true); } },
       { title: '开启「炫彩 RGB 流光」渐变皮肤', sub: '全息彩虹球体、流动霓虹网格与全页炫彩 UI', tag: 'RGB', run: function () { applyPalette(1, true); if (window.QYX) window.QYX.toast('✦ 已开启炫彩 RGB 流光皮肤'); } },
       { title: '切换球体光谱配色', sub: '香槟曜石 / 炫彩 RGB / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1, true); if (window.QYX) window.QYX.toast('✦ 光谱皮肤：' + PALETTES[paletteIdx].name); } },
       { title: '星球转速：极速狂飙 (3.5×)', sub: '高速自转与轨道星环加速', tag: 'SPEED', run: function () { setSpinSpeed(3.5, true, true); } },
