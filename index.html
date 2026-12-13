@@ -19,7 +19,7 @@
 <link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preload" href="assets/tokyo.webp" as="image" />
-<link rel="stylesheet" href="styles.css?v=20261213v8" />
+<link rel="stylesheet" href="styles.css?v=20261213v9" />
 <script>
   document.documentElement.classList.replace('no-js', 'js');
   try {
@@ -129,9 +129,9 @@
         <span class="cmdk-hint">检索全站节点</span>
         <kbd>⌘K</kbd>
       </button>
-      <button class="icon-btn sound-toggle" id="soundToggle" type="button" aria-label="开启或关闭交互合成音效" title="交互音效：关">
-        <svg class="icon icon-snd-on" hidden><use href="#i-sound-on"/></svg>
-        <svg class="icon icon-snd-off"><use href="#i-sound-off"/></svg>
+      <button class="icon-btn sound-toggle" id="soundToggle" type="button" aria-label="开启或关闭交互合成音效" aria-pressed="false" title="交互音效：关">
+        <svg class="icon icon-snd-on" aria-hidden="true"><use href="#i-sound-on"/></svg>
+        <svg class="icon icon-snd-off" aria-hidden="true"><use href="#i-sound-off"/></svg>
       </button>
       <a class="hud-pill-link" href="gallery.html">画廊 <span id="hudPhotoCount">88</span></a>
       <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换深浅色主题">
@@ -231,9 +231,9 @@
 
   <!-- Persistent Floating Mini-Player Pill -->
   <div class="mini-player" id="miniPlayer" hidden>
-    <button class="mp-play" id="mpPlayBtn" type="button" aria-label="播放或暂停">
-      <svg class="icon icon-mp-play"><use href="#i-play"/></svg>
-      <svg class="icon icon-mp-pause" hidden><use href="#i-pause"/></svg>
+    <button class="mp-play" id="mpPlayBtn" type="button" aria-label="播放或暂停" aria-pressed="false">
+      <svg class="icon icon-mp-play" aria-hidden="true"><use href="#i-play"/></svg>
+      <svg class="icon icon-mp-pause" aria-hidden="true"><use href="#i-pause"/></svg>
     </button>
     <button class="mp-info" id="mpOpenPlaylist" type="button" title="打开歌单与音频律动面板">
       <span class="mp-eq" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -256,9 +256,9 @@
       </button>
       <div class="micro-ctrl-group">
         <button class="micro-btn" id="pulseBtn" type="button" title="释放引力冲击波 (Space / 双击)" aria-label="释放引力冲击波">✦</button>
-        <button class="micro-btn" id="spinToggle" type="button" title="暂停 / 恢复自转" aria-label="暂停或恢复球体自转">
-          <svg class="icon icon-pause"><use href="#i-pause"/></svg>
-          <svg class="icon icon-play" hidden><use href="#i-play"/></svg>
+        <button class="micro-btn" id="spinToggle" type="button" title="暂停星球自转" aria-label="暂停或恢复球体自转" aria-pressed="false">
+          <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+          <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
         </button>
         <button class="micro-btn" id="zoomOut" type="button" title="缩小视角" aria-label="缩小视角">−</button>
         <button class="micro-btn" id="zoomIn" type="button" title="放大视角" aria-label="放大视角">+</button>
@@ -289,7 +289,7 @@
 
 </div>
 
-<audio id="siteAudio" crossorigin="anonymous" preload="metadata"></audio>
+<audio id="siteAudio" preload="none"></audio>
 
 <!-- ───────────────────────── Command Palette (⌘K) ───────────────────────── -->
 <div class="cmdk-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="快捷指令面板" hidden>
@@ -322,6 +322,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js?v=20261213v11" defer></script>
-<script src="sphere.js?v=20261213v11" defer></script>
+<script src="sphere.js?v=20261213v12" defer></script>
 </body>
 </html>

@@ -2323,6 +2323,15 @@ main,
 .micro-btn .icon { width: 12px; height: 12px; }
 .micro-btn + .micro-btn { border-left: 1px solid var(--border); }
 .micro-btn:hover { background: var(--surface-subtle); color: var(--text); }
+#spinToggle .icon-play { display: none; }
+#spinToggle .icon-pause { display: block; }
+#spinToggle.is-paused .icon-pause { display: none; }
+#spinToggle.is-paused .icon-play { display: block; }
+#spinToggle.is-paused {
+  background: var(--gold-soft);
+  color: var(--gold-bright);
+}
+[data-theme="light"] #spinToggle.is-paused { color: var(--gold); }
 
 .telemetry-readout {
   font-family: var(--font-mono);
@@ -2467,6 +2476,10 @@ main,
   transform: translateY(-1px);
 }
 
+.sound-toggle .icon-snd-on { display: none; }
+.sound-toggle .icon-snd-off { display: block; }
+.sound-toggle.is-on .icon-snd-on { display: block; }
+.sound-toggle.is-on .icon-snd-off { display: none; }
 .sound-toggle.is-on {
   border-color: var(--gold-line);
   color: var(--gold-bright);
@@ -2725,6 +2738,10 @@ main,
   color: #0b0d12;
 }
 .mp-play .icon { width: 13px; height: 13px; }
+.mp-play .icon-mp-pause { display: none; }
+.mp-play .icon-mp-play { display: block; }
+.mp-play.is-playing .icon-mp-play { display: none; }
+.mp-play.is-playing .icon-mp-pause { display: block; }
 .mp-next {
   background: var(--surface-subtle);
   color: var(--text-secondary);
@@ -2868,6 +2885,14 @@ main,
   border-color: #f0dbb0;
   color: #0b0d12;
   font-size: 14px;
+}
+.deck-btn--main.is-loading {
+  opacity: 0.78;
+  animation: deckPulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes deckPulse {
+  from { transform: scale(0.95); }
+  to { transform: scale(1.04); }
 }
 .deck-btn:hover { border-color: var(--gold); }
 .deck-vol {
