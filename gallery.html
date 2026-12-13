@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN" class="no-js" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050608" />
+<title>摄影画廊 · QYX</title>
+<meta name="description" content="qyx 摄影画廊：精选照片与视觉存档，支持排序、多列视图与全屏缩放浏览。" />
+<meta name="author" content="qyx" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/gallery.html" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<link rel="stylesheet" href="styles.css?v=20261213v5" />
+<link rel="stylesheet" href="gallery.css?v=20261213v5" />
+<script>
+  document.documentElement.classList.replace('no-js', 'js');
+  try {
+    var saved = localStorage.getItem('qyx-theme-v3');
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.dataset.theme = saved;
+    }
+  } catch (e) {}
+</script>
+</head>
+<body class="gallery-page">
+
+<a class="skip-link" href="#main">跳到主要内容</a>
+<div class="progress-beam" id="progressBar" aria-hidden="true"></div>
+<div class="studio-backdrop" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-arrow-ur" viewBox="0 0 24 24">
+    <path d="M7 17 17 7M8.5 7H17v8.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24">
+    <path d="M12 19V5m0 0-5.5 5.5M12 5l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.65"/>
+    <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24">
+    <path d="M20.4 14.4A8.6 8.6 0 0 1 9.6 3.6a8.6 8.6 0 1 0 10.8 10.8Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-github" viewBox="0 0 24 24">
+    <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.26 5.69.41.35.78 1.05.78 2.12v3.14c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24">
+    <path d="M4.2 8.6h3.1l1.5-2.1h6.4l1.5 2.1h3.1a1.6 1.6 0 0 1 1.6 1.6v7.2a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6v-7.2a1.6 1.6 0 0 1 1.6-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="12" cy="13.4" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 24 24">
+    <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24">
+    <path d="M4 7.5h16M4 16.5h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="QYX 个人主页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <circle cx="31" cy="31" r="16" fill="none" stroke="currentColor" stroke-width="5"/>
+          <path d="M41 41 50 50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">QYX</span>
+      <span class="brand-badge">GALLERY</span>
+    </a>
+
+    <nav class="nav" aria-label="主导航">
+      <a href="index.html#works">作品</a>
+      <a href="gallery.html" aria-current="page">摄影</a>
+      <a href="index.html#directory">资源</a>
+      <a href="index.html#about">关于</a>
+      <a href="index.html#contact">联系</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换深浅色主题">
+        <svg class="icon icon-sun"><use href="#i-sun"/></svg>
+        <svg class="icon icon-moon"><use href="#i-moon"/></svg>
+      </button>
+      <a class="btn btn-glass" href="upload.html" style="height:36px;padding:0 14px;font-size:12.5px;">
+        <svg class="icon"><use href="#i-camera"/></svg>
+        <span>上传</span>
+      </a>
+      <button class="icon-btn menu-btn" id="menuToggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg class="icon"><use href="#i-menu"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-drawer" id="mobileDrawer" hidden>
+  <nav class="drawer-nav" aria-label="移动端导航">
+    <a href="index.html">返回首页</a>
+    <a href="index.html#works">01 / 精选作品</a>
+    <a href="gallery.html">02 / 摄影画廊</a>
+    <a href="upload.html">上传照片</a>
+    <a href="upload.html#manage">管理照片</a>
+  </nav>
+</div>
+
+<main id="main">
+  <section class="gallery-hero">
+    <div class="container gallery-hero-inner">
+      <div>
+        <p class="kicker">PHOTOGRAPHY ARCHIVE</p>
+        <h1 class="gallery-title">摄影与视觉存档</h1>
+        <p class="gallery-sub">按时间顺序整理的日常记录与精选画面。支持切换排序、调节画幅列数，以及全屏缩放浏览。</p>
+      </div>
+      <div class="gallery-hero-actions">
+        <a class="btn btn-primary" href="upload.html">
+          <svg class="icon"><use href="#i-camera"/></svg>
+          <span>上传新照片</span>
+        </a>
+        <a class="btn btn-outline" href="upload.html#manage">管理与删除</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="gallery-body">
+    <div class="container">
+      <div class="gallery-toolbar">
+        <p class="gallery-count" id="galleryCount" aria-live="polite">正在加载…</p>
+        <div class="gallery-controls">
+          <div class="seg-group" id="galleryDensity" role="group" aria-label="列数切换" hidden>
+            <span class="seg-label">视图</span>
+            <button class="seg-btn" type="button" data-cols="2" aria-pressed="false">2 列</button>
+            <button class="seg-btn is-active" type="button" data-cols="3" aria-pressed="true">3 列</button>
+            <button class="seg-btn" type="button" data-cols="4" aria-pressed="false">4 列</button>
+          </div>
+          <div class="seg-group" id="gallerySort" role="group" aria-label="时间排序" hidden>
+            <span class="seg-label">排序</span>
+            <button class="seg-btn is-active" type="button" data-sort="desc" aria-pressed="true">最新在前</button>
+            <button class="seg-btn" type="button" data-sort="asc" aria-pressed="false">最早在前</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="gallery-grid" id="galleryGrid" aria-busy="true"></div>
+
+      <div class="gallery-state" id="galleryEmpty" hidden>
+        <h2>暂无照片</h2>
+        <p>摄影画廊目前还没有上传任何作品。</p>
+        <div class="gallery-state-actions">
+          <a class="btn btn-primary" href="upload.html">上传第一张照片</a>
+          <a class="btn btn-outline" href="index.html">返回首页</a>
+        </div>
+      </div>
+
+      <div class="gallery-state" id="galleryError" hidden>
+        <h2>无法加载照片清单</h2>
+        <p>请检查网络连接后重试，或直接前往仓库查看。</p>
+        <div class="gallery-state-actions">
+          <button class="btn btn-primary" id="retryGallery" type="button">重新加载</button>
+          <a class="btn btn-outline" href="https://github.com/qyx2007fk/qyx-orbital/tree/main/gallery" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p>© 2026 QYX. Photography Archive.</p>
+    <div class="footer-links">
+      <a href="index.html">首页</a>
+      <a href="upload.html">上传照片</a>
+      <a href="upload.html#manage">管理</a>
+      <a href="#top">返回顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="照片查看" hidden>
+  <button class="lb-close" id="lightboxClose" type="button" aria-label="关闭照片查看"><svg class="icon"><use href="#i-close"/></svg></button>
+  <button class="lb-nav lb-prev" id="lightboxPrev" type="button" aria-label="上一张">←</button>
+  <figure class="lb-figure">
+    <img id="lightboxImg" alt="" title="点击放大或还原" />
+    <figcaption>
+      <span class="lightbox-caption" id="lightboxCaption"></span>
+      <span class="lightbox-meta" id="lightboxMeta"></span>
+      <span class="lightbox-hint" aria-hidden="true">← / → 切换 · 点击照片放大 · Esc 关闭</span>
+    </figcaption>
+  </figure>
+  <button class="lb-nav lb-next" id="lightboxNext" type="button" aria-label="下一张">→</button>
+</div>
+
+<button class="back-top" id="backTop" type="button" aria-label="返回顶部"><svg class="icon"><use href="#i-arrow-up"/></svg></button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=20261213v5" defer></script>
+<script src="gallery.js?v=20261213v5" defer></script>
+</body>
+</html>

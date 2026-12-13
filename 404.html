@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050608" />
+<meta name="robots" content="noindex" />
+<title>404 · 页面未找到 · QYX</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="styles.css?v=20261213v5" />
+<script>
+  try {
+    var saved = localStorage.getItem('qyx-theme-v3');
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.dataset.theme = saved;
+    }
+  } catch (e) {}
+</script>
+</head>
+<body>
+<div class="studio-backdrop" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="./">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <circle cx="31" cy="31" r="16" fill="none" stroke="currentColor" stroke-width="5"/>
+          <path d="M41 41 50 50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">QYX</span>
+    </a>
+    <a class="btn btn-glass" href="./" style="margin-left:auto;height:36px;padding:0 14px;font-size:12.5px;">返回首页</a>
+  </div>
+</header>
+
+<main class="container error-main" id="main">
+  <p class="kicker">404 / NOT FOUND</p>
+  <h1 class="error-title chrome-text">页面不存在</h1>
+  <p class="error-sub">你访问的地址可能已移动或不再存在，请返回首页继续浏览。</p>
+  <a class="btn btn-chrome" href="./">返回个人主页</a>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p>© 2026 QYX STUDIO.</p>
+    <a href="./">返回首页</a>
+  </div>
+</footer>
+
+<script src="app.js?v=20261213v5" defer></script>
+</body>
+</html>

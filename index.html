@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN" class="no-js" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#06070a" />
+<title>QYX — 3D 空间个人站 · 作品、摄影与资源</title>
+<meta name="description" content="qyx 个人空间站点：将互动作品、摄影画廊、精选效率资源与个人档案整合于同一颗实时 3D 交互球体之中。" />
+<meta name="author" content="qyx" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://qyx2007fk.github.io/qyx-orbital/" />
+<meta property="og:site_name" content="QYX" />
+<meta property="og:locale" content="zh_CN" />
+<meta property="og:title" content="QYX — 3D 空间个人站" />
+<meta property="og:description" content="互动作品、摄影存档与精选资源，全部凝聚于一颗可拖拽、可形变的 3D 空间球体。" />
+<meta property="og:image" content="https://qyx2007fk.github.io/qyx-orbital/assets/og-cover.png?v=20261203" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="manifest" href="site.webmanifest" />
+<link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+<link rel="preload" href="assets/tokyo.webp" as="image" />
+<link rel="stylesheet" href="styles.css?v=20261213v6" />
+<script>
+  document.documentElement.classList.replace('no-js', 'js');
+  try {
+    var saved = localStorage.getItem('qyx-theme-v3');
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.dataset.theme = saved;
+    }
+  } catch (e) {}
+</script>
+</head>
+<body class="spatial-body">
+
+<!-- Pure GPU-free Atmospheric Studio Backdrop -->
+<div class="studio-backdrop" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+
+<!-- Lightweight Precision Cursor (Desktop fine pointer, zero backdrop-filter) -->
+<div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+<div class="cursor-ring" id="cursorRing" aria-hidden="true"><span id="cursorLabel"></span></div>
+
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-arrow-ur" viewBox="0 0 24 24">
+    <path d="M7 17 17 7M8.5 7H17v8.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.65"/>
+    <path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24">
+    <path d="M20.4 14.4A8.6 8.6 0 0 1 9.6 3.6a8.6 8.6 0 1 0 10.8 10.8Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-github" viewBox="0 0 24 24">
+    <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.26 5.69.41.35.78 1.05.78 2.12v3.14c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24">
+    <circle cx="11" cy="11" r="6.8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="m16.2 16.2 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 24 24">
+    <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24">
+    <rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.65"/>
+    <path d="M15 5.2A2.2 2.2 0 0 0 12.8 3H6.2A2.2 2.2 0 0 0 4 5.2v6.6A2.2 2.2 0 0 0 6.2 14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24">
+    <rect x="6.5" y="5.5" width="3.8" height="13" rx="1" fill="currentColor"/>
+    <rect x="13.7" y="5.5" width="3.8" height="13" rx="1" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-sound-on" viewBox="0 0 24 24">
+    <path d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8l4.2 3.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+    <path d="M15.4 8.8a4.6 4.6 0 0 1 0 6.4M18.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-sound-off" viewBox="0 0 24 24">
+    <path d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8l4.2 3.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+    <path d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24">
+    <path d="M12 2.5c.7 5.1 3.6 8 8.7 8.7-5.1.7-8 3.6-8.7 8.7-.7-5.1-3.6-8-8.7-8.7 5.1-.7 8-3.6 8.7-8.7Z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<!-- ───────────────────────── Full-Viewport 3D Sphere Atelier ───────────────────────── -->
+<div class="sphere-app" id="sphereApp">
+
+  <!-- Top Minimal Luxury HUD -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <a class="brand" href="#top" id="brandReset" aria-label="QYX 空间站，重置视角">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <circle cx="31" cy="31" r="16" fill="none" stroke="currentColor" stroke-width="4.8"/>
+            <path d="M41 41 50 50" stroke="currentColor" stroke-width="4.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">
+          <span class="brand-name">QYX</span>
+          <span class="brand-sub">DIGITAL ATELIER</span>
+        </span>
+      </a>
+      <span class="hud-divider" aria-hidden="true"></span>
+      <span class="hud-clock" id="liveClock">UTC+8 --:--:--</span>
+    </div>
+
+    <div class="hud-actions">
+      <button class="play-trigger" id="playModeBtn" type="button" title="在 3D 球体上玩「星轨捕手」小游戏">
+        <svg class="icon"><use href="#i-spark"/></svg>
+        <span id="playModeLabel">星轨捕手</span>
+      </button>
+      <button class="cmdk-trigger" id="cmdkOpen" type="button" aria-label="检索节点或指令 (⌘K)">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <span class="cmdk-hint">检索全站节点</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <button class="icon-btn sound-toggle" id="soundToggle" type="button" aria-label="开启或关闭空间合成音效" title="空间音效：关">
+        <svg class="icon icon-snd-on" hidden><use href="#i-sound-on"/></svg>
+        <svg class="icon icon-snd-off"><use href="#i-sound-off"/></svg>
+      </button>
+      <a class="hud-pill-link" href="gallery.html">画廊 <span id="hudPhotoCount">88</span></a>
+      <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换深浅色主题">
+        <svg class="icon icon-sun"><use href="#i-sun"/></svg>
+        <svg class="icon icon-moon"><use href="#i-moon"/></svg>
+      </button>
+      <a class="header-gh" href="https://github.com/qyx2007fk" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+        <svg class="icon"><use href="#i-github"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <!-- Left Editorial Identity & Quick Index Rail -->
+  <aside class="spatial-rail" id="spatialIntro" aria-label="站点概览与快速定位">
+    <div class="rail-header">
+      <p class="intro-kicker"><i class="live-dot" aria-hidden="true"></i>QYX · ORBITAL PORTFOLIO</p>
+      <h1 class="intro-title">一球之内，<br /><span class="gold-chrome">尽览全部作品。</span></h1>
+      <p class="intro-sub">3 款实时图形作品、88 张摄影存档与 10 项效率资源，全部锚定于中央可交互 3D 球体。</p>
+    </div>
+
+    <div class="rail-index" id="railIndex" aria-label="精选项目快速定位">
+      <p class="rail-label">QUICK LOCATE · 精选直达</p>
+      <button class="rail-item" type="button" data-focus-id="tokyo-stroll">
+        <span class="rail-no">01</span>
+        <span class="rail-meta"><b>东京漫步</b><small>Three.js · 3D 开放世界</small></span>
+        <span class="rail-arrow">↗</span>
+      </button>
+      <button class="rail-item" type="button" data-focus-id="lab-zero">
+        <span class="rail-no">02</span>
+        <span class="rail-meta"><b>零号实验区</b><small>Canvas 2D · 战术联机</small></span>
+        <span class="rail-arrow">↗</span>
+      </button>
+      <button class="rail-item" type="button" data-focus-id="toon-blaster">
+        <span class="rail-no">03</span>
+        <span class="rail-meta"><b>卡通大乱斗</b><small>Three.js · 3D FPS</small></span>
+        <span class="rail-arrow">↗</span>
+      </button>
+      <button class="rail-item" type="button" data-focus-id="photography">
+        <span class="rail-no">04</span>
+        <span class="rail-meta"><b>摄影画廊</b><small id="railPhotoMeta">88 张视觉存档</small></span>
+        <span class="rail-arrow">↗</span>
+      </button>
+      <div class="rail-foot">
+        <div class="explore-meter">
+          <div class="explore-row">
+            <span>球面探索进度</span>
+            <b id="exploreCount">0 / 16</b>
+          </div>
+          <div class="explore-bar"><i id="exploreFill"></i></div>
+        </div>
+        <button class="warp-btn" id="warpBtn" type="button" title="随机星际跃迁到未探索节点">
+          <span>随机跃迁</span>
+          <svg class="icon"><use href="#i-spark"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mini-Game Floating Scoreboard HUD (Active only in Orbit Catcher mode) -->
+  <div class="game-hud" id="gameHud" hidden>
+    <div class="game-hud-card">
+      <div class="game-stat"><span>SCORE</span><b id="gmScore">0</b></div>
+      <div class="game-stat"><span>COMBO</span><b id="gmCombo">×1</b></div>
+      <div class="game-stat"><span>BEST</span><b id="gmBest">0</b></div>
+      <div class="game-stat"><span>TIME</span><b id="gmTime">30s</b></div>
+      <button class="game-exit-btn" id="gmExit" type="button">退出玩法</button>
+    </div>
+    <p class="game-tip" id="gmTip">点击或轻触球面释放引力波，捕获飞掠的金色流星！</p>
+  </div>
+
+  <!-- Central 3D Interactive Sphere Viewport -->
+  <main class="sphere-viewport" id="sphereViewport" data-cursor="DRAG">
+    <canvas class="sphere-canvas" id="sphereCanvas" aria-label="QYX 3D 交互内容球体"></canvas>
+    <div class="sphere-nodes" id="sphereNodes" role="region" aria-label="球体内容节点"></div>
+  </main>
+
+  <!-- Right Floating Luxury Inspector Panel -->
+  <aside class="inspector" id="inspector" aria-label="节点详情面板" hidden>
+    <div class="inspector-accent" aria-hidden="true"></div>
+    <div class="inspector-head">
+      <span class="inspector-kicker" id="insKicker">01 / WORK</span>
+      <div class="inspector-head-actions">
+        <button class="ins-step-btn" id="insPrev" type="button" title="上一个节点 (←)" aria-label="上一个节点">←</button>
+        <button class="ins-step-btn" id="insNext" type="button" title="下一个节点 (→)" aria-label="下一个节点">→</button>
+        <button class="ins-close-btn" id="insClose" type="button" title="关闭面板 (Esc)" aria-label="关闭面板">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="inspector-body" id="insBody"></div>
+  </aside>
+
+  <!-- Bottom Floating Control Bar -->
+  <footer class="hud-bottom">
+    <div class="hud-controls-left">
+      <button class="morph-btn" id="morphBtn" type="button" title="切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)">
+        <span class="morph-dot" aria-hidden="true"></span>
+        <span id="morphLabel">SPHERE</span>
+      </button>
+      <div class="micro-ctrl-group">
+        <button class="micro-btn" id="pulseBtn" type="button" title="释放引力冲击波 (Space / 双击)" aria-label="释放引力冲击波">✦</button>
+        <button class="micro-btn" id="paletteBtn" type="button" title="切换球体光谱配色" aria-label="切换球体光谱配色"><span class="palette-swatch" id="paletteSwatch"></span></button>
+        <button class="micro-btn" id="spinToggle" type="button" title="暂停 / 恢复自转" aria-label="暂停或恢复球体自转">
+          <svg class="icon icon-pause"><use href="#i-pause"/></svg>
+          <svg class="icon icon-play" hidden><use href="#i-play"/></svg>
+        </button>
+        <button class="micro-btn" id="zoomOut" type="button" title="缩小视角" aria-label="缩小视角">−</button>
+        <button class="micro-btn" id="zoomIn" type="button" title="放大视角" aria-label="放大视角">+</button>
+      </div>
+      <span class="telemetry-readout" id="telemetryReadout">LAT 00° · LON 000°</span>
+    </div>
+
+    <nav class="constellation-dock" id="constellationDock" aria-label="按类别聚焦球体节点">
+      <button class="dock-btn is-active" type="button" data-cat="all">全部 <em>16</em></button>
+      <button class="dock-btn" type="button" data-cat="work">作品 <em>3</em></button>
+      <button class="dock-btn" type="button" data-cat="photo">摄影 <em id="dockPhotoCount">88</em></button>
+      <button class="dock-btn" type="button" data-cat="tool">资源 <em>10</em></button>
+      <button class="dock-btn" type="button" data-cat="profile">关于</button>
+      <button class="dock-btn" type="button" data-cat="contact">联系</button>
+    </nav>
+
+    <div class="hud-right-meta">
+      <span class="hud-guide">双击或按 Space 释放引力波</span>
+      <a class="hud-mini-link" href="upload.html">管理入口</a>
+    </div>
+  </footer>
+
+</div>
+
+<!-- ───────────────────────── Command Palette (⌘K) ───────────────────────── -->
+<div class="cmdk-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="快捷指令面板" hidden>
+  <div class="cmdk-dialog">
+    <div class="cmdk-head">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input class="cmdk-input" id="cmdkInput" type="text" placeholder="搜索球体上的任意作品、工具、摄影或指令…" autocomplete="off" spellcheck="false" />
+      <kbd class="cmdk-esc">ESC</kbd>
+    </div>
+    <div class="cmdk-list" id="cmdkList" role="listbox"></div>
+    <div class="cmdk-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+      <span><kbd>↵</kbd> 旋转定位并打开</span>
+      <span><kbd>⌘K</kbd> 开关面板</span>
+    </div>
+  </div>
+</div>
+
+<!-- Fullscreen Studio Photo Lightbox -->
+<div class="lightbox" id="homeLightbox" role="dialog" aria-modal="true" aria-label="照片大图预览" hidden>
+  <button class="lb-close" id="lbClose" type="button" aria-label="关闭预览"><svg class="icon"><use href="#i-close"/></svg></button>
+  <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="上一张">←</button>
+  <figure class="lb-figure">
+    <img id="lbImg" alt="" />
+    <figcaption id="lbMeta"></figcaption>
+  </figure>
+  <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="下一张">→</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=20261213v6" defer></script>
+<script src="sphere.js?v=20261213v6" defer></script>
+</body>
+</html>
