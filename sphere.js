@@ -80,6 +80,10 @@
   var audioHigh = 0;
   var prevBass = 0;
   var lastBeatAt = 0;
+  var SPEC_BARS = 96;
+  var specSmooth = new Float32Array(SPEC_BARS);
+  var specX = new Float32Array(SPEC_BARS);
+  var specY = new Float32Array(SPEC_BARS);
 
   var PENTATONIC = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
 
@@ -94,7 +98,7 @@
     if (audioCtx && !analyser) {
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.78;
+      analyser.smoothingTimeConstant = 0.88;
     }
     return audioCtx;
   }
@@ -1655,27 +1659,27 @@
       var mNow = mSum / (30 * 255);
       var hNow = hSum / (52 * 255);
 
-      audioBass += (bNow - audioBass) * 0.32;
-      audioMid += (mNow - audioMid) * 0.25;
-      audioHigh += (hNow - audioHigh) * 0.25;
+      audioBass += (bNow - audioBass) * 0.09;
+      audioMid += (mNow - audioMid) * 0.08;
+      audioHigh += (hNow - audioHigh) * 0.1;
 
-      // Crisp Beat Detection -> Auto Subtle Shockwave!
-      if (bNow - prevBass > 0.22 && bNow > 0.48 && (ts - lastBeatAt) > 260) {
+      // Calm Beat Detection -> Gentle Shockwave (lower frequency, no jitter)
+      if (bNow - prevBass > 0.24 && bNow > 0.56 && (ts - lastBeatAt) > 780) {
         lastBeatAt = ts;
         var beatCol = isRGB ? ('hsl(' + Math.round(rgbHue) + ',98%,66%)') : pal.bright;
-        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.28 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.48, color: beatCol });
+        pulses.push({ x: W * 0.5 + centerOffsetX, y: H * 0.5, r: Math.min(W, H) * 0.29 * zoom, maxR: Math.min(W, H) * 0.46 * zoom, alpha: 0.4, color: beatCol });
       }
       prevBass = bNow;
     } else {
-      audioBass *= 0.88;
-      audioMid *= 0.88;
-      audioHigh *= 0.88;
+      audioBass *= 0.92;
+      audioMid *= 0.92;
+      audioHigh *= 0.92;
       prevBass = 0;
     }
 
     // Dynamic Full-Spectrum RGB Hue Progression
     if (isRGB) {
-      rgbHue = (rgbHue + dt * (0.055 + audioBass * 0.14)) % 360;
+      rgbHue = (rgbHue + dt * (0.05 + audioBass * 0.06)) % 360;
       if (frameCount % 6 === 0) {
         var h1 = Math.round(rgbHue);
         var h2 = (h1 + 115) % 360;
@@ -1705,19 +1709,19 @@
     } else if (!dragging) {
       velX *= 0.93;
       var baseSpin = (playMode ? 0.0055 : 0.0022) * spinSpeed;
-      var audioSpinBoost = spinSpeed !== 0 ? (audioBass * 0.008 * (spinSpeed < 0 ? -1 : 1)) : 0;
+      var audioSpinBoost = spinSpeed !== 0 ? (audioBass * 0.0025 * (spinSpeed < 0 ? -1 : 1)) : 0;
       var cruise = autoSpin ? (baseSpin + audioSpinBoost) : 0;
       velY += (cruise - velY) * 0.045;
       rotY += velY;
       rotX = Math.max(-1.22, Math.min(1.22, rotX + velX));
     }
 
-    ringPhase += dt * (0.0006 + audioMid * 0.00045) * (autoSpin ? (spinSpeed === 0 ? 0.15 : spinSpeed) : 0);
+    ringPhase += dt * (0.00055 + audioMid * 0.00022) * (autoSpin ? (spinSpeed === 0 ? 0.15 : spinSpeed) : 0);
 
     var cx = W * 0.5 + centerOffsetX;
     var cy = H * 0.5 - (W <= 820 && activeNodeIdx !== -1 ? H * 0.15 : 0);
     var baseRadius = Math.min(W, H) * (W <= 820 ? 0.34 : 0.315) * zoom;
-    var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.16);
+    var radius = baseRadius * (1 + radialForce * 0.45 + audioBass * 0.055);
     var cosX = Math.cos(rotX), sinX = Math.sin(rotX);
     var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
@@ -1780,38 +1784,77 @@
       drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -ringPhase * 0.78 + 2.1, ringColB, pulseColB);
     }
 
-    // 2.5 Batched 64-Bar 360° Luxury Circular Audio Spectrum Crown (1 single stroke call!)
-    if (audioActive && (audioBass + audioMid + audioHigh) > 0.015) {
-      var bars = 64;
-      var rInner = radius * 1.03;
+    // 2.5 Full-360° Perimeter Dancing Spectrum Lines + Closed Wave Halo (2 batched stroke calls!)
+    var totalEnergy = audioBass + audioMid + audioHigh;
+    if (audioActive && totalEnergy > 0.008) {
+      var rBase = radius * 1.015;
+      var drift = rotY * 0.28 + (ts || 0) * 0.00022;
+      var secWave = (ts || 0) * 0.0026;
+      var halfSeg = SPEC_BARS >> 2; // 24 bars per quadrant, mirrored seamlessly around full 360°
+
       ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
-      ctx.lineWidth = isRGB ? 2.2 : 1.8;
-      ctx.globalAlpha = isRGB ? 0.88 : 0.72;
+      ctx.lineWidth = isRGB ? 2.0 : 1.65;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = isRGB ? 0.9 : 0.78;
       ctx.beginPath();
-      for (var bi2 = 0; bi2 < bars; bi2++) {
-        var ang = (bi2 / bars) * Math.PI * 2 - Math.PI * 0.5 + rotY * 0.3;
-        var binIdx = bi2 < 32 ? bi2 * 2 : (63 - bi2) * 2;
-        var amp = (freqData[binIdx] || 0) / 255;
-        var barLen = 4 + amp * amp * radius * 0.36;
+
+      for (var bi2 = 0; bi2 < SPEC_BARS; bi2++) {
+        var ang = (bi2 / SPEC_BARS) * Math.PI * 2 - Math.PI * 0.5 + drift;
+        // 4-fold mirrored mapping over active musical bins (1..30) so EVERY degree around the planet dances
+        var qPos = bi2 % halfSeg;
+        var quad = (bi2 / halfSeg) | 0;
+        var mir = (quad & 1) === 0 ? qPos : (halfSeg - 1 - qPos);
+        var binIdx = 1 + Math.floor((mir / (halfSeg - 1)) * 27);
+        var raw = (freqData[binIdx] || 0) / 255;
+        // Gentle treble presence boost + soft traveling harmonic ripple so quiet bands still breathe
+        var boost = 1 + (mir / halfSeg) * 0.42;
+        var floorWave = (0.06 + audioMid * 0.12) * (0.5 + 0.5 * Math.sin(bi2 * 0.42 + secWave));
+        var targetAmp = Math.min(1, raw * boost * 0.92 + floorWave);
+        specSmooth[bi2] += (targetAmp - specSmooth[bi2]) * 0.14;
+
+        var amp = specSmooth[bi2];
+        var outLen = 5 + Math.pow(amp, 1.35) * radius * 0.30;
+        var inLen = 2 + amp * radius * 0.045;
         var ca = Math.cos(ang), sa = Math.sin(ang);
-        ctx.moveTo(cx + ca * rInner, cy + sa * rInner);
-        ctx.lineTo(cx + ca * (rInner + barLen), cy + sa * (rInner + barLen));
+
+        var x0 = cx + ca * (rBase - inLen);
+        var y0 = cy + sa * (rBase - inLen);
+        var x1 = cx + ca * (rBase + outLen);
+        var y1 = cy + sa * (rBase + outLen);
+        specX[bi2] = x1;
+        specY[bi2] = y1;
+
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
       }
       ctx.stroke();
+
+      // Continuous closed perimeter ribbon tracing all 96 dancing tips around the entire planet
+      ctx.lineWidth = isRGB ? 1.35 : 1.1;
+      ctx.globalAlpha = isRGB ? 0.58 : 0.44;
+      ctx.beginPath();
+      for (var wi = 0; wi < SPEC_BARS; wi++) {
+        if (wi === 0) ctx.moveTo(specX[0], specY[0]);
+        else ctx.lineTo(specX[wi], specY[wi]);
+      }
+      ctx.closePath();
+      ctx.stroke();
       ctx.globalAlpha = 1;
+    } else {
+      for (var sd = 0; sd < SPEC_BARS; sd++) specSmooth[sd] *= 0.88;
     }
 
-    // 3. Project 168 Geodesic Vertices (with Audio Spherical Harmonic Undulation!)
+    // 3. Project 168 Geodesic Vertices (with Calm Audio Spherical Harmonic Undulation)
     var tMesh = meshT[shapeIdx];
     var blast = 1 + radialForce * 0.9;
-    var waveT = (ts || 0) * 0.007;
+    var waveT = (ts || 0) * 0.0024;
     for (var i = 0; i < MESH_COUNT; i++) {
       var i3 = i * 3;
       meshC[i3] += (tMesh[i3] - meshC[i3]) * 0.08;
       meshC[i3 + 1] += (tMesh[i3 + 1] - meshC[i3 + 1]) * 0.08;
       meshC[i3 + 2] += (tMesh[i3 + 2] - meshC[i3 + 2]) * 0.08;
 
-      var ripple = audioMid > 0.01 ? (1 + audioMid * 0.16 * Math.sin(i * 0.42 + waveT)) : 1;
+      var ripple = audioMid > 0.01 ? (1 + audioMid * 0.065 * Math.sin(i * 0.36 + waveT)) : 1;
       var scV = blast * ripple;
       var x = meshC[i3] * scV, y = meshC[i3 + 1] * scV, z = meshC[i3 + 2] * scV;
       var x1 = x * cosY + z * sinY;
