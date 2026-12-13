@@ -97,8 +97,12 @@
   var audioHigh = 0;
   var prevBass = 0;
   var lastBeatAt = 0;
-  var SPEC_BARS = 96;
-  var specSmooth = new Float32Array(SPEC_BARS);
+  var SPEC_PTS = 72;
+  var specRaw = new Float32Array(SPEC_PTS);
+  var specBlur = new Float32Array(SPEC_PTS);
+  var specSmooth = new Float32Array(SPEC_PTS);
+  var specX = new Float32Array(SPEC_PTS);
+  var specY = new Float32Array(SPEC_PTS);
 
   var PENTATONIC = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
 
@@ -2081,46 +2085,88 @@
       drawOrbitalRing(cx, cy, radius * 1.07, -1.08 + rotX * 0.18, -0.44, -ringPhase * 0.78 + 2.1, ringColB, pulseColB);
     }
 
-    // 2.5 Full-360° Independent Perimeter Dancing Spectrum Lines (1 batched stroke call, NO connecting ribbon!)
+    // 2.5 Full-360° Continuous Smooth Audio Wave Curve Filled Against Planet Surface (Zero GC!)
     var totalEnergy = audioBass + audioMid + audioHigh;
     if (audioActive && totalEnergy > 0.008) {
-      var rBase = radius * 1.015;
-      var drift = rotY * 0.28 + (ts || 0) * 0.00022;
-      var secWave = (ts || 0) * 0.0026;
-      var halfSeg = SPEC_BARS >> 2; // 24 bars per quadrant, mirrored seamlessly around full 360°
+      var rInner = radius * 0.992;
+      var drift = rotY * 0.24 + (ts || 0) * 0.0002;
+      var secWave = (ts || 0) * 0.0024;
+      var qSeg = SPEC_PTS >> 2; // 18 points per quadrant, mirrored seamlessly around 360°
 
-      ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
-      ctx.lineWidth = isRGB ? 2.1 : 1.75;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = isRGB ? 0.92 : 0.82;
-      ctx.beginPath();
-
-      for (var bi2 = 0; bi2 < SPEC_BARS; bi2++) {
-        var ang = (bi2 / SPEC_BARS) * Math.PI * 2 - Math.PI * 0.5 + drift;
-        // 4-fold mirrored mapping over active musical bins (1..28) so EVERY degree around the planet dances
-        var qPos = bi2 % halfSeg;
-        var quad = (bi2 / halfSeg) | 0;
-        var mir = (quad & 1) === 0 ? qPos : (halfSeg - 1 - qPos);
-        var binIdx = 1 + Math.floor((mir / (halfSeg - 1)) * 27);
+      for (var bi2 = 0; bi2 < SPEC_PTS; bi2++) {
+        var qPos = bi2 % qSeg;
+        var quad = (bi2 / qSeg) | 0;
+        var mir = (quad & 1) === 0 ? qPos : (qSeg - 1 - qPos);
+        var binIdx = 1 + Math.floor((mir / (qSeg - 1)) * 26);
         var raw = (freqData[binIdx] || 0) / 255;
-        // Gentle treble presence boost + soft traveling harmonic ripple so quiet bands still breathe
-        var boost = 1 + (mir / halfSeg) * 0.42;
-        var floorWave = (0.06 + audioMid * 0.12) * (0.5 + 0.5 * Math.sin(bi2 * 0.42 + secWave));
-        var targetAmp = Math.min(1, raw * boost * 0.92 + floorWave);
-        specSmooth[bi2] += (targetAmp - specSmooth[bi2]) * 0.14;
-
-        var amp = specSmooth[bi2];
-        var outLen = 5 + Math.pow(amp, 1.35) * radius * 0.30;
-        var inLen = 2 + amp * radius * 0.045;
-        var ca = Math.cos(ang), sa = Math.sin(ang);
-
-        ctx.moveTo(cx + ca * (rBase - inLen), cy + sa * (rBase - inLen));
-        ctx.lineTo(cx + ca * (rBase + outLen), cy + sa * (rBase + outLen));
+        var boost = 1 + (mir / qSeg) * 0.36;
+        var floorWave = (0.07 + audioMid * 0.12) * (0.5 + 0.5 * Math.sin(bi2 * 0.35 + secWave));
+        specRaw[bi2] = Math.min(1, raw * boost * 0.88 + floorWave);
       }
+
+      // Circular spatial smoothing (2 passes) so the perimeter wave flows like liquid silk
+      for (var pass = 0; pass < 2; pass++) {
+        var srcArr = pass === 0 ? specRaw : specBlur;
+        var dstArr = pass === 0 ? specBlur : specRaw;
+        for (var si2 = 0; si2 < SPEC_PTS; si2++) {
+          var prevI = (si2 + SPEC_PTS - 1) % SPEC_PTS;
+          var nextI = (si2 + 1) % SPEC_PTS;
+          dstArr[si2] = srcArr[prevI] * 0.25 + srcArr[si2] * 0.5 + srcArr[nextI] * 0.25;
+        }
+      }
+
+      for (var wi = 0; wi < SPEC_PTS; wi++) {
+        specSmooth[wi] += (specRaw[wi] - specSmooth[wi]) * 0.13;
+        var ang = (wi / SPEC_PTS) * Math.PI * 2 - Math.PI * 0.5 + drift;
+        var waveH = 4 + Math.pow(specSmooth[wi], 1.25) * radius * 0.28;
+        specX[wi] = cx + Math.cos(ang) * (rInner + waveH);
+        specY[wi] = cy + Math.sin(ang) * (rInner + waveH);
+      }
+
+      // Helper: trace periodic C1-smooth closed quadratic curve through all 72 points
+      var mx0 = (specX[SPEC_PTS - 1] + specX[0]) * 0.5;
+      var my0 = (specY[SPEC_PTS - 1] + specY[0]) * 0.5;
+
+      // Filled band between the smooth audio curve and the planet surface
+      ctx.beginPath();
+      ctx.moveTo(mx0, my0);
+      for (var ci = 0; ci < SPEC_PTS; ci++) {
+        var cNext = (ci + 1) % SPEC_PTS;
+        ctx.quadraticCurveTo(specX[ci], specY[ci], (specX[ci] + specX[cNext]) * 0.5, (specY[ci] + specY[cNext]) * 0.5);
+      }
+      ctx.closePath();
+      // Cut out planet surface interior so fill sits strictly between surface & wave
+      ctx.moveTo(cx + rInner, cy);
+      ctx.arc(cx, cy, rInner, 0, Math.PI * 2, true);
+
+      if (isRGB) {
+        ctx.fillStyle = rgbGrad;
+        ctx.globalAlpha = 0.34;
+      } else {
+        var waveFill = ctx.createRadialGradient(cx, cy, rInner * 0.98, cx, cy, rInner + radius * 0.3);
+        waveFill.addColorStop(0, pal.primary);
+        waveFill.addColorStop(0.55, pal.secondary);
+        waveFill.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = waveFill;
+        ctx.globalAlpha = isLight ? 0.28 : 0.36;
+      }
+      ctx.fill('evenodd');
+
+      // Crisp luminous smooth outer curve edge
+      ctx.beginPath();
+      ctx.moveTo(mx0, my0);
+      for (var ci2 = 0; ci2 < SPEC_PTS; ci2++) {
+        var cNext2 = (ci2 + 1) % SPEC_PTS;
+        ctx.quadraticCurveTo(specX[ci2], specY[ci2], (specX[ci2] + specX[cNext2]) * 0.5, (specY[ci2] + specY[cNext2]) * 0.5);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = isRGB ? rgbGrad : pal.bright;
+      ctx.lineWidth = isRGB ? 2.1 : 1.7;
+      ctx.globalAlpha = isRGB ? 0.92 : 0.84;
       ctx.stroke();
       ctx.globalAlpha = 1;
     } else {
-      for (var sd = 0; sd < SPEC_BARS; sd++) specSmooth[sd] *= 0.88;
+      for (var sd = 0; sd < SPEC_PTS; sd++) specSmooth[sd] *= 0.88;
     }
 
     // 3. Project 168 Geodesic Vertices (with Calm Audio Spherical Harmonic Undulation)

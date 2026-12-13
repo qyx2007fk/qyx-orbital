@@ -19,7 +19,7 @@
 <link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preload" href="assets/tokyo.webp" as="image" />
-<link rel="stylesheet" href="styles.css?v=20261213v10" />
+<link rel="stylesheet" href="styles.css?v=20261213v11" />
 <script>
   document.documentElement.classList.replace('no-js', 'js');
   try {
@@ -291,27 +291,30 @@
   <!-- Bottom Floating Control Bar -->
   <footer class="hud-bottom">
     <div class="hud-controls-left">
-      <button class="morph-btn" id="morphBtn" type="button" title="切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)">
-        <span class="morph-dot" aria-hidden="true"></span>
-        <span id="morphLabel">SPHERE</span>
-      </button>
-      <button class="palette-pill" id="paletteBtn" type="button" title="切换球体光谱皮肤（含炫彩 RGB 渐变皮肤）" aria-label="切换球体光谱皮肤">
-        <span class="palette-swatch" id="paletteSwatch"></span>
-        <span id="paletteLabel">皮肤</span>
-      </button>
-      <div class="micro-ctrl-group">
-        <button class="micro-btn" id="pulseBtn" type="button" title="释放引力冲击波 (Space / 双击)" aria-label="释放引力冲击波">✦</button>
-        <button class="micro-btn" id="spinToggle" type="button" title="暂停星球自转" aria-label="暂停或恢复球体自转" aria-pressed="false">
-          <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
-          <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+      <div class="ctrl-dock" role="toolbar" aria-label="星球控制栏">
+        <button class="morph-btn" id="morphBtn" type="button" title="切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)">
+          <span class="morph-dot" aria-hidden="true"></span>
+          <span id="morphLabel">SPHERE</span>
         </button>
-        <button class="micro-btn" id="zoomOut" type="button" title="缩小视角" aria-label="缩小视角">−</button>
-        <button class="micro-btn" id="zoomIn" type="button" title="放大视角" aria-label="放大视角">+</button>
-      </div>
-      <div class="speed-ctrl" title="调节星球自转速度（负值为反向自转，点击倍率快捷切换）">
-        <span class="speed-lbl">SPD</span>
-        <input class="speed-slider" id="spinSpeed" type="range" min="-4" max="4" step="0.2" value="1" aria-label="调节星球转速" />
-        <button class="speed-val" id="spinSpeedVal" type="button">1.0×</button>
+        <button class="palette-pill" id="paletteBtn" type="button" title="切换球体光谱皮肤（含炫彩 RGB 渐变皮肤）" aria-label="切换球体光谱皮肤">
+          <span class="palette-swatch" id="paletteSwatch"></span>
+          <span id="paletteLabel">皮肤</span>
+        </button>
+        <span class="ctrl-sep" aria-hidden="true"></span>
+        <div class="micro-ctrl-group">
+          <button class="micro-btn" id="pulseBtn" type="button" title="释放引力冲击波 (Space / 双击)" aria-label="释放引力冲击波">✦</button>
+          <button class="micro-btn" id="spinToggle" type="button" title="暂停星球自转" aria-label="暂停或恢复球体自转" aria-pressed="false">
+            <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+            <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+          </button>
+          <button class="micro-btn" id="zoomOut" type="button" title="缩小视角" aria-label="缩小视角">−</button>
+          <button class="micro-btn" id="zoomIn" type="button" title="放大视角" aria-label="放大视角">+</button>
+        </div>
+        <span class="ctrl-sep" aria-hidden="true"></span>
+        <div class="speed-ctrl" title="调节星球自转速度（负值为反向自转，点击倍率快捷切换）">
+          <input class="speed-slider" id="spinSpeed" type="range" min="-4" max="4" step="0.2" value="1" aria-label="调节星球转速" />
+          <button class="speed-val" id="spinSpeedVal" type="button">1.0×</button>
+        </div>
       </div>
       <span class="telemetry-readout" id="telemetryReadout">LAT 00° · LON 000°</span>
     </div>
@@ -367,6 +370,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js?v=20261213v11" defer></script>
-<script src="sphere.js?v=20261213v13" defer></script>
+<script src="sphere.js?v=20261213v14" defer></script>
 </body>
 </html>
