@@ -787,7 +787,7 @@
     { name: '翡翠极光', short: '翡翠', primary: '#34d399', bright: '#6ee7b7', secondary: '#38bdf8', ringA: 'rgba(52,211,153,0.24)', ringB: 'rgba(56,189,248,0.18)', pulseA: '#6ee7b7', pulseB: '#7dd3fc', orbRimA: 'rgba(209,250,229,0.42)', orbRimB: 'rgba(52,211,153,0.32)', aura: 'rgba(52,211,153,0.16)' },
     { name: '赤金熔岩', short: '熔岩', primary: '#f59e0b', bright: '#fcd34d', secondary: '#fb7185', ringA: 'rgba(245,158,11,0.24)', ringB: 'rgba(251,113,133,0.18)', pulseA: '#fcd34d', pulseB: '#fda4af', orbRimA: 'rgba(254,243,199,0.44)', orbRimB: 'rgba(251,113,133,0.32)', aura: 'rgba(245,158,11,0.16)' }
   ];
-  var paletteIdx = 0;
+  var paletteIdx = 1;
   var rgbHue = 0;
 
   function applyPalette(idx, persist) {
@@ -811,7 +811,7 @@
     if (paletteLabel) paletteLabel.textContent = p.short || p.name;
     orbCacheRadius = 0;
     if (persist !== false) {
-      try { localStorage.setItem('qyx-palette-v1', String(paletteIdx)); } catch (e) {}
+      try { localStorage.setItem('qyx-palette-v2', String(paletteIdx)); } catch (e) {}
     }
   }
 
@@ -2140,11 +2140,12 @@
   }
   window.addEventListener('resize', positionTourStep, { passive: true });
 
-  // Restore saved spectrum skin, planet spin speed & UI visibility preferences
+  // Restore saved spectrum skin (default: RGB holographic skin = 1), planet spin speed & UI visibility preferences
   try {
-    var savedPal = parseInt(localStorage.getItem('qyx-palette-v1') || '0', 10);
+    var savedPalRaw = localStorage.getItem('qyx-palette-v2');
+    var savedPal = savedPalRaw !== null ? parseInt(savedPalRaw, 10) : 1;
     if (!isNaN(savedPal) && savedPal >= 0 && savedPal < PALETTES.length) applyPalette(savedPal, false);
-    else applyPalette(0, false);
+    else applyPalette(1, false);
     var savedSpd = localStorage.getItem('qyx-spin-speed-v1');
     if (savedSpd !== null && savedSpd !== '') setSpinSpeed(Number(savedSpd), false, false);
     else setSpinSpeed(1.0, false, false);
@@ -2162,7 +2163,7 @@
     }
     applyUiPrefs(false);
   } catch (e) {
-    applyPalette(0, false);
+    applyPalette(1, false);
     setSpinSpeed(1.0, false, false);
     applyUiPrefs(false);
   }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" class="no-js" data-theme="dark">
+<html lang="zh-CN" class="no-js" data-theme="dark" data-skin="rgb">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -26,6 +26,10 @@
     var saved = localStorage.getItem('qyx-theme-v3');
     if (saved === 'light' || saved === 'dark') {
       document.documentElement.dataset.theme = saved;
+    }
+    var savedSkin = localStorage.getItem('qyx-palette-v2');
+    if (savedSkin !== null && savedSkin !== '1') {
+      delete document.documentElement.dataset.skin;
     }
   } catch (e) {}
 </script>
@@ -330,8 +334,8 @@
           <span id="morphLabel">SPHERE</span>
         </button>
         <button class="palette-pill" id="paletteBtn" type="button" title="切换球体光谱皮肤（含炫彩 RGB 渐变皮肤）" aria-label="切换球体光谱皮肤">
-          <span class="palette-swatch" id="paletteSwatch"></span>
-          <span id="paletteLabel">皮肤</span>
+          <span class="palette-swatch is-rgb" id="paletteSwatch"></span>
+          <span id="paletteLabel">RGB</span>
         </button>
         <span class="ctrl-sep" aria-hidden="true"></span>
         <div class="micro-ctrl-group">
@@ -489,6 +493,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js?v=20261213v11" defer></script>
-<script src="sphere.js?v=20261214v5" defer></script>
+<script src="sphere.js?v=20261214v6" defer></script>
 </body>
 </html>
