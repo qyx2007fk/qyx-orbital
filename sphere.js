@@ -2691,18 +2691,24 @@
         }
 
       } else if (shapeIdx === 2) {
-        // ── HELIX: 3D Twin DNA Plasma Ribbons, 26 FFT Base-Pair Equalizer Rungs & Photons ──
-        var hSegs = 60;
-        var hPh = coronaPhase * 1.25;
+        // ── HELIX: Ethereal 3D Silk DNA Ribbons, Translucent Membrane & Curved Pearl Arcs ──
+        var hSegs = 64;
+        var hPh = coronaPhase * 0.92;
+        var hSwell = audioBass * 0.24 + audioLowMid * 0.14 + audioPunch * 0.12;
+        var hTwist = 2.8 + audioMid * 0.18;
 
         for (var hi2 = 0; hi2 < hSegs; hi2++) {
-          var ht = (hi2 / (hSegs - 1)) * 2 - 1;
-          var binH = 2 + Math.floor((hi2 / (hSegs - 1)) * 42);
-          var hAmp = (freqData[binH] || 0) / 255;
-          var baseHr = 0.72 + Math.sin(ht * Math.PI) * 0.15;
-          var hrLive = baseHr * (1 + hAmp * 0.34 + audioBass * 0.12 + audioPunch * 0.08);
-          var ha = ht * Math.PI * 2.8 + hPh * 0.35;
-          var hy = ht * 1.06;
+          var fracH = hi2 / (hSegs - 1);
+          var ht = fracH * 2 - 1;
+          var env = Math.sin(fracH * Math.PI); // Smooth taper at both poles
+          // Smooth organic traveling waves along the helix (zero jagged FFT jitter!)
+          var organic =
+            (0.55 + 0.45 * Math.sin(fracH * Math.PI * 3.0 - hPh * 1.35)) * (audioBass * 0.22 + audioLowMid * 0.14) +
+            (0.50 + 0.50 * Math.cos(fracH * Math.PI * 5.0 + hPh * 1.75)) * (audioMid * 0.16 + audioHigh * 0.10);
+          var baseHr = 0.68 + env * 0.20;
+          var hrLive = baseHr * (1 + (organic + hSwell * 0.45) * (0.35 + env * 0.65));
+          var ha = ht * Math.PI * hTwist + hPh * 0.28;
+          var hy = ht * (1.06 + audioBass * 0.08);
 
           // Strand A
           var ax = Math.cos(ha) * hrLive, az = Math.sin(ha) * hrLive;
@@ -2712,204 +2718,283 @@
           waveX[hi2] = cx + ax1 * radius * ap;
           waveY[hi2] = cy + ay2 * radius * ap;
 
-          // Strand B (opposite phase + PI)
+          // Strand B (opposing harmonic silk strand)
           var bx3 = -ax, bz3 = -az;
           var bx1 = bx3 * cosY + bz3 * sinY, bz1 = -bx3 * sinY + bz3 * cosY;
           var by2 = hy * cosX - bz1 * sinX, bz2 = hy * sinX + bz1 * cosX;
           var bp = 3.15 / (3.15 - bz2);
           auxX[hi2] = cx + bx1 * radius * bp;
           auxY[hi2] = cy + by2 * radius * bp;
+
+          // Central axis point (for gracefully bowed internal energy arcs)
+          var cy2 = hy * cosX, cz2 = hy * sinX;
+          var cp = 3.15 / (3.15 - cz2);
+          aux2X[hi2] = cx;
+          aux2Y[hi2] = cy + cy2 * radius * cp;
         }
 
-        // 1) 26 Dynamic FFT Base-Pair Equalizer Rungs connecting Strand A <-> Strand B
-        var rungCount = 26;
-        ctx.lineCap = 'round';
-        for (var rk = 0; rk < rungCount; rk++) {
-          var rIdx = Math.round((rk / (rungCount - 1)) * (hSegs - 1));
-          var rAmp = (freqData[2 + rk * 2] || 0) / 255;
-          var xA = waveX[rIdx], yA = waveY[rIdx];
-          var xB = auxX[rIdx], yB = auxY[rIdx];
-          var midX = (xA + xB) * 0.5, midY = (yA + yB) * 0.5;
-          // Extend slightly outward past strands on strong frequency hits!
-          var ext = 0.55 + rAmp * 0.72 + audioPunch * 0.16;
-          var dxR = (xA - midX) * ext, dyR = (yA - midY) * ext;
+        // 1) Translucent Silk Membrane gently woven between the two DNA strands
+        ctx.beginPath();
+        ctx.moveTo(waveX[0], waveY[0]);
+        for (var mi2 = 1; mi2 < hSegs - 1; mi2++) {
+          ctx.quadraticCurveTo(waveX[mi2], waveY[mi2], (waveX[mi2] + waveX[mi2 + 1]) * 0.5, (waveY[mi2] + waveY[mi2 + 1]) * 0.5);
+        }
+        ctx.lineTo(waveX[hSegs - 1], waveY[hSegs - 1]);
+        ctx.lineTo(auxX[hSegs - 1], auxY[hSegs - 1]);
+        for (var mi3 = hSegs - 2; mi3 > 0; mi3--) {
+          ctx.quadraticCurveTo(auxX[mi3], auxY[mi3], (auxX[mi3] + auxX[mi3 - 1]) * 0.5, (auxY[mi3] + auxY[mi3 - 1]) * 0.5);
+        }
+        ctx.closePath();
 
-          ctx.strokeStyle = isRGB
-            ? ('hsl(' + Math.round((rgbHue + (rk / rungCount) * 260) % 360) + ', 96%, 66%)')
-            : (rAmp > 0.52 ? pal.bright : pal.primary);
-          ctx.lineWidth = 1.6 + rAmp * 3.4;
-          ctx.globalAlpha = Math.min(0.95, (0.24 + rAmp * 0.72) * coronaAlpha) * (isLight ? 0.78 : 1);
+        var helixGrad = ctx.createLinearGradient(cx, cy - radius * 1.15, cx, cy + radius * 1.15);
+        if (isRGB) {
+          helixGrad.addColorStop(0.0, 'hsla(' + Math.round(rgbHue) + ', 96%, 64%, 0)');
+          helixGrad.addColorStop(0.22, 'hsla(' + Math.round((rgbHue + 60) % 360) + ', 96%, 64%, 0.52)');
+          helixGrad.addColorStop(0.50, 'hsla(' + Math.round((rgbHue + 165) % 360) + ', 96%, 62%, 0.65)');
+          helixGrad.addColorStop(0.78, 'hsla(' + Math.round((rgbHue + 265) % 360) + ', 96%, 64%, 0.52)');
+          helixGrad.addColorStop(1.0, 'hsla(' + Math.round((rgbHue + 330) % 360) + ', 96%, 64%, 0)');
+        } else {
+          helixGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+          helixGrad.addColorStop(0.24, pal.ringB);
+          helixGrad.addColorStop(0.50, pal.primary);
+          helixGrad.addColorStop(0.76, pal.ringA);
+          helixGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+        }
+        ctx.fillStyle = helixGrad;
+        ctx.globalAlpha = Math.min(0.42, (0.18 + audioBass * 0.16 + audioMid * 0.10) * coronaAlpha) * (isLight ? 0.65 : 1);
+        ctx.fill();
+
+        // 2) 14 Graceful Bowed S-Curve Silk Bridges (strictly inside strands, pole-faded!)
+        ctx.lineCap = 'round';
+        for (var rk = 1; rk <= 14; rk++) {
+          var rFrac = rk / 15;
+          var rIdx = Math.round(rFrac * (hSegs - 1));
+          var poleFade = Math.sin(rFrac * Math.PI);
+          var wavePulse = 0.5 + 0.5 * Math.sin(rFrac * Math.PI * 3.5 - hPh * 1.8);
+          var bow = (14 + audioMid * 26 + audioPunch * 12) * poleFade * Math.sin(rk * 1.1 + hPh);
+
           ctx.beginPath();
-          ctx.moveTo(midX - dxR, midY - dyR);
-          ctx.lineTo(midX + dxR, midY + dyR);
+          ctx.moveTo(waveX[rIdx], waveY[rIdx]);
+          ctx.quadraticCurveTo(aux2X[rIdx], aux2Y[rIdx] + bow, auxX[rIdx], auxY[rIdx]);
+          ctx.strokeStyle = isRGB
+            ? ('hsla(' + Math.round((rgbHue + rFrac * 240) % 360) + ', 96%, 70%, 0.9)')
+            : (wavePulse > 0.6 ? pal.bright : pal.primary);
+          ctx.lineWidth = 0.9 + poleFade * (0.9 + audioMid * 1.3);
+          ctx.globalAlpha = poleFade * (0.22 + wavePulse * 0.42 + audioHigh * 0.2) * coronaAlpha * (isLight ? 0.72 : 1);
           ctx.stroke();
         }
 
-        // 2) Twin Luminous Plasma Strands (Soft Wide Glow + Crisp Neon Core)
+        // 3) Smooth Triple-Layer Ethereal DNA Strands (Wide Silk Mist -> Warm Glow -> Fine Specular Hairline)
         var strandCols = [
-          isRGB ? rgbGrad : pal.bright,
-          isRGB ? ('hsl(' + Math.round((rgbHue + 185) % 360) + ', 96%, 64%)') : pal.secondary
+          isRGB ? helixGrad : pal.bright,
+          isRGB ? ('hsl(' + Math.round((rgbHue + 185) % 360) + ', 96%, 68%)') : pal.secondary
         ];
         var strandArrs = [[waveX, waveY], [auxX, auxY]];
         for (var st = 0; st < 2; st++) {
           var sxA = strandArrs[st][0], syA = strandArrs[st][1];
-          // Outer soft glow ribbon
           ctx.beginPath();
-          for (var si3 = 0; si3 < hSegs; si3++) {
-            if (si3 === 0) ctx.moveTo(sxA[0], syA[0]); else ctx.lineTo(sxA[si3], syA[si3]);
+          ctx.moveTo(sxA[0], syA[0]);
+          for (var si3 = 1; si3 < hSegs - 1; si3++) {
+            ctx.quadraticCurveTo(sxA[si3], syA[si3], (sxA[si3] + sxA[si3 + 1]) * 0.5, (syA[si3] + syA[si3 + 1]) * 0.5);
           }
+          ctx.lineTo(sxA[hSegs - 1], syA[hSegs - 1]);
+
           ctx.strokeStyle = strandCols[st];
-          ctx.lineWidth = 8.5 + audioBass * 9.5 + audioPunch * 5;
-          ctx.globalAlpha = (isLight ? 0.16 : 0.24) * coronaAlpha;
+          // Soft outer silk aura
+          ctx.lineWidth = 14 + audioBass * 12 + audioPunch * 6;
+          ctx.globalAlpha = (isLight ? 0.08 : 0.13) * coronaAlpha;
           ctx.stroke();
-
-          // Sharp luminous filament core
-          ctx.lineWidth = 2.2 + audioMid * 1.6;
-          ctx.globalAlpha = 0.94 * coronaAlpha * (isLight ? 0.78 : 1);
+          // Mid luminous body
+          ctx.lineWidth = 5 + audioMid * 4;
+          ctx.globalAlpha = (isLight ? 0.20 : 0.30) * coronaAlpha;
+          ctx.stroke();
+          // Crisp delicate specular filament
+          ctx.lineWidth = 1.45 + audioHigh * 0.9;
+          ctx.globalAlpha = 0.88 * coronaAlpha * (isLight ? 0.78 : 1);
           ctx.stroke();
         }
 
-        // 3) 8 Gliding Energy Photons racing along the Double Helix
-        ctx.fillStyle = isRGB ? '#ffffff' : pal.bright;
-        ctx.globalAlpha = 0.92 * coronaAlpha;
-        ctx.beginPath();
-        for (var phk = 0; phk < 8; phk++) {
-          var pFrac = ((phk / 8) + coronaPhase * (phk % 2 === 0 ? 0.14 : -0.14)) % 1;
-          if (pFrac < 0) pFrac += 1;
-          var pIdx = Math.min(hSegs - 1, Math.floor(pFrac * hSegs));
-          var pxArr = phk % 2 === 0 ? waveX : auxX;
-          var pyArr = phk % 2 === 0 ? waveY : auxY;
-          var pRad = 2.6 + audioHigh * 2.6 + audioPunch * 1.8;
-          ctx.moveTo(pxArr[pIdx] + pRad, pyArr[pIdx]);
-          ctx.arc(pxArr[pIdx], pyArr[pIdx], pRad, 0, Math.PI * 2);
+        // 4) Soft Glowing Luminous Pearls gliding along the two silk strands
+        for (var passP = 0; passP < 2; passP++) {
+          ctx.fillStyle = passP === 0 ? (isRGB ? rgbGrad : pal.primary) : (isRGB ? '#ffffff' : pal.bright);
+          ctx.globalAlpha = (passP === 0 ? 0.26 : 0.9) * coronaAlpha * (isLight ? 0.78 : 1);
+          ctx.beginPath();
+          for (var phk = 0; phk < 10; phk++) {
+            var pFrac = ((phk / 10) + coronaPhase * (phk % 2 === 0 ? 0.09 : -0.09)) % 1;
+            if (pFrac < 0) pFrac += 1;
+            var pEnv = Math.sin(pFrac * Math.PI);
+            if (pEnv < 0.12) continue;
+            var pIdx = Math.min(hSegs - 1, Math.floor(pFrac * hSegs));
+            var pxArr = phk % 2 === 0 ? waveX : auxX;
+            var pyArr = phk % 2 === 0 ? waveY : auxY;
+            var pRad = (passP === 0 ? 7.5 : 2.1) * pEnv * (0.85 + audioHigh * 0.65 + audioPunch * 0.35);
+            ctx.moveTo(pxArr[pIdx] + pRad, pyArr[pIdx]);
+            ctx.arc(pxArr[pIdx], pyArr[pIdx], pRad, 0, Math.PI * 2);
+          }
+          ctx.fill();
         }
-        ctx.fill();
 
       } else if (shapeIdx === 3) {
-        // ── GALAXY: 3D Pulsar Core, 3 Flowing Spiral Nebula Arms & Acoustic Starbursts ──
-        var armPts = 40;
-        var gPh = coronaPhase * 0.9;
+        // ── GALAXY: Velvety Cosmic Nebula Streams, Tilted Accretion Rings & Soft Starlight Halos ──
+        var armPts = 44;
+        var gPh = coronaPhase * 0.72;
 
-        // 1) Radiant Pulsating Galactic Pulsar Core
-        var coreR = radius * (0.34 + audioBass * 0.26 + audioPunch * 0.16);
-        var coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreR);
+        // 1) Velvety Multi-Layered Galactic Core Glow
+        var coreR = radius * (0.42 + audioBass * 0.28 + audioPunch * 0.16);
+        var coreGrad = ctx.createRadialGradient(cx, cy, 1, cx, cy, coreR);
         if (isRGB) {
-          coreGrad.addColorStop(0.0, 'rgba(255,255,255,0.92)');
-          coreGrad.addColorStop(0.28, 'hsla(' + Math.round(rgbHue) + ', 98%, 68%, 0.72)');
-          coreGrad.addColorStop(0.65, 'hsla(' + Math.round((rgbHue + 135) % 360) + ', 95%, 58%, 0.26)');
+          coreGrad.addColorStop(0.0, 'rgba(255,255,255,0.88)');
+          coreGrad.addColorStop(0.22, 'hsla(' + Math.round(rgbHue) + ', 96%, 68%, 0.62)');
+          coreGrad.addColorStop(0.55, 'hsla(' + Math.round((rgbHue + 135) % 360) + ', 92%, 58%, 0.22)');
           coreGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
         } else {
-          coreGrad.addColorStop(0.0, isLight ? pal.primary : '#ffffff');
-          coreGrad.addColorStop(0.32, pal.bright);
-          coreGrad.addColorStop(0.68, pal.ringA);
+          coreGrad.addColorStop(0.0, isLight ? pal.primary : 'rgba(255,250,240,0.92)');
+          coreGrad.addColorStop(0.28, pal.bright);
+          coreGrad.addColorStop(0.62, pal.ringA);
           coreGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
         }
         ctx.fillStyle = coreGrad;
-        ctx.globalAlpha = Math.min(0.85, (0.45 + audioBass * 0.35 + audioPunch * 0.2) * coronaAlpha) * (isLight ? 0.6 : 1);
+        ctx.globalAlpha = Math.min(0.82, (0.42 + audioBass * 0.32 + audioPunch * 0.18) * coronaAlpha) * (isLight ? 0.58 : 1);
         ctx.beginPath();
         ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
         ctx.fill();
 
-        // 2) 3 Tapered Filled 3D Spiral Nebula Arms driven by Real FFT
+        // 2) 2 Delicate 3D Tilted Accretion Rings rippling smoothly in the Galactic Disk
+        var gRingSegs = 56;
+        for (var grk = 0; grk < 2; grk++) {
+          var grBase = (grk === 0 ? 0.34 : 0.62) + audioBass * (grk === 0 ? 0.08 : 0.12) + audioPunch * 0.05;
+          for (var gri = 0; gri < gRingSegs; gri++) {
+            var gu = (gri / gRingSegs) * Math.PI * 2;
+            var gRipple = Math.sin(gu * (grk === 0 ? 3 : 5) + gPh * (grk === 0 ? 1.4 : -1.1)) * (0.025 + audioMid * 0.06);
+            var gx = Math.cos(gu) * (grBase + gRipple);
+            var gz = Math.sin(gu) * (grBase + gRipple);
+            var gy0 = Math.cos(gu * 2 - gPh) * (audioLowMid * 0.05);
+            var gx1 = gx * cosY + gz * sinY, gz1 = -gx * sinY + gz * cosY;
+            var gy2 = gy0 * cosX - gz1 * sinX, gz2 = gy0 * sinX + gz1 * cosX;
+            var gp = 3.15 / (3.15 - gz2);
+            auxX[gri] = cx + gx1 * radius * gp;
+            auxY[gri] = cy + gy2 * radius * gp;
+          }
+          var gmx0 = (auxX[gRingSegs - 1] + auxX[0]) * 0.5;
+          var gmy0 = (auxY[gRingSegs - 1] + auxY[0]) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(gmx0, gmy0);
+          for (var grc = 0; grc < gRingSegs; grc++) {
+            var grn = (grc + 1) % gRingSegs;
+            ctx.quadraticCurveTo(auxX[grc], auxY[grc], (auxX[grc] + auxX[grn]) * 0.5, (auxY[grc] + auxY[grn]) * 0.5);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = isRGB
+            ? ('hsl(' + Math.round((rgbHue + grk * 140) % 360) + ', 96%, 70%)')
+            : (grk === 0 ? pal.bright : pal.secondary);
+          ctx.lineWidth = (grk === 0 ? 1.5 : 1.1) + audioMid * 0.8;
+          ctx.globalAlpha = (grk === 0 ? 0.58 : 0.36) * coronaAlpha * (isLight ? 0.7 : 1);
+          ctx.stroke();
+        }
+
+        // 3) 3 Silky Layered Cosmic Nebula Spiral Arms (Smooth Bezier Mist + Silk Stream + Starlight Thread)
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         for (var arm = 0; arm < 3; arm++) {
-          var armBaseAng = (arm * Math.PI * 2) / 3 + gPh * 0.32;
+          var armBaseAng = (arm * Math.PI * 2) / 3 + gPh * 0.24;
           for (var ai = 0; ai < armPts; ai++) {
             var frac = ai / (armPts - 1);
-            var binG = 1 + Math.floor(frac * 36);
-            var gAmp = (freqData[binG] || 0) / 255;
-            var gr = 0.12 + Math.pow(frac, 0.85) * (1.28 + audioBass * 0.22 + audioPunch * 0.10);
-            var ga = gr * 3.8 + armBaseAng + Math.sin(frac * 5 - gPh * 1.4) * (audioMid * 0.16);
-            var gy = Math.sin(frac * Math.PI * 3 + gPh + arm * 2.1) * (0.08 + audioLowMid * 0.18 + gAmp * 0.12) * (1.15 - frac * 0.45);
-            // Ribbon half-width tapers smoothly from core and flares with audio energy
-            var halfW = (0.045 + Math.sin(frac * Math.PI) * 0.095) * (1 + gAmp * 1.15 + audioBass * 0.55);
+            var gr = 0.14 + Math.pow(frac, 0.84) * (1.24 + audioBass * 0.22 + audioPunch * 0.09);
+            // Smooth harmonic drift along spiral arm (no noisy spiky steps!)
+            var harmonicBend = Math.sin(frac * Math.PI * 2.5 - gPh * 1.1 + arm) * (0.04 + audioMid * 0.14);
+            var ga = gr * 3.8 + armBaseAng + harmonicBend;
+            var gy = Math.sin(frac * Math.PI * 2.2 + gPh * 0.9 + arm * 2.1) * (0.04 + audioLowMid * 0.12) * (1.1 - frac * 0.5);
 
             var cga = Math.cos(ga), sga = Math.sin(ga);
-            // Center spine point
             var spx = cga * gr, spz = sga * gr;
             var spx1 = spx * cosY + spz * sinY, spz1 = -spx * sinY + spz * cosY;
             var spy2 = gy * cosX - spz1 * sinX, spz2 = gy * sinX + spz1 * cosX;
             var spp = 3.15 / (3.15 - spz2);
-            aux2X[ai] = cx + spx1 * radius * spp;
-            aux2Y[ai] = cy + spy2 * radius * spp;
+            waveX[ai] = cx + spx1 * radius * spp;
+            waveY[ai] = cy + spy2 * radius * spp;
 
-            // Outer ribbon edge
-            var orX = cga * (gr + halfW), orZ = sga * (gr + halfW), orY = gy + halfW * 0.28;
-            var orX1 = orX * cosY + orZ * sinY, orZ1 = -orX * sinY + orZ * cosY;
-            var orY2 = orY * cosX - orZ1 * sinX, orZ2 = orY * sinX + orZ1 * cosX;
-            var orP = 3.15 / (3.15 - orZ2);
-            waveX[ai] = cx + orX1 * radius * orP;
-            waveY[ai] = cy + orY2 * radius * orP;
-
-            // Inner ribbon edge
-            var irR = Math.max(0.04, gr - halfW);
-            var irX = cga * irR, irZ = sga * irR, irY = gy - halfW * 0.28;
-            var irX1 = irX * cosY + irZ * sinY, irZ1 = -irX * sinY + irZ * cosY;
-            var irY2 = irY * cosX - irZ1 * sinX, irZ2 = irY * sinX + irZ1 * cosX;
-            var irP = 3.15 / (3.15 - irZ2);
-            auxX[ai] = cx + irX1 * radius * irP;
-            auxY[ai] = cy + irY2 * radius * irP;
+            // Slightly offset secondary silk stream for lush volumetric depth
+            var ga2 = ga + 0.14;
+            var gr2 = gr * (0.94 + Math.sin(frac * Math.PI) * (0.08 + audioMid * 0.08));
+            var s2x = Math.cos(ga2) * gr2, s2z = Math.sin(ga2) * gr2, s2y = -gy * 0.7;
+            var s2x1 = s2x * cosY + s2z * sinY, s2z1 = -s2x * sinY + s2z * cosY;
+            var s2y2 = s2y * cosX - s2z1 * sinX, s2z2 = s2y * sinX + s2z1 * cosX;
+            var s2p = 3.15 / (3.15 - s2z2);
+            aux2X[ai] = cx + s2x1 * radius * s2p;
+            aux2Y[ai] = cy + s2y2 * radius * s2p;
           }
 
-          // Fill translucent nebula spiral ribbon
-          ctx.beginPath();
-          for (var fi = 0; fi < armPts; fi++) {
-            if (fi === 0) ctx.moveTo(waveX[0], waveY[0]); else ctx.lineTo(waveX[fi], waveY[fi]);
-          }
-          for (var fi2 = armPts - 1; fi2 >= 0; fi2--) {
-            ctx.lineTo(auxX[fi2], auxY[fi2]);
-          }
-          ctx.closePath();
-
-          var armGrad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius * 1.48);
+          var armStrokeGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius * 1.44);
           if (isRGB) {
             var ah = Math.round((rgbHue + arm * 120) % 360);
-            armGrad.addColorStop(0.0, 'hsla(' + ah + ', 98%, 70%, 0.85)');
-            armGrad.addColorStop(0.55, 'hsla(' + ((ah + 55) % 360) + ', 95%, 60%, 0.45)');
-            armGrad.addColorStop(1.0, 'hsla(' + ((ah + 110) % 360) + ', 95%, 56%, 0.03)');
+            armStrokeGrad.addColorStop(0.0, 'hsla(' + ah + ', 98%, 72%, 0.95)');
+            armStrokeGrad.addColorStop(0.48, 'hsla(' + ((ah + 60) % 360) + ', 95%, 62%, 0.58)');
+            armStrokeGrad.addColorStop(1.0, 'hsla(' + ((ah + 120) % 360) + ', 95%, 56%, 0)');
           } else if (arm === 0) {
-            armGrad.addColorStop(0.0, pal.bright);
-            armGrad.addColorStop(0.55, pal.primary);
-            armGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+            armStrokeGrad.addColorStop(0.0, pal.bright);
+            armStrokeGrad.addColorStop(0.52, pal.primary);
+            armStrokeGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
           } else if (arm === 1) {
-            armGrad.addColorStop(0.0, pal.primary);
-            armGrad.addColorStop(0.55, pal.secondary);
-            armGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+            armStrokeGrad.addColorStop(0.0, pal.primary);
+            armStrokeGrad.addColorStop(0.52, pal.secondary);
+            armStrokeGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
           } else {
-            armGrad.addColorStop(0.0, pal.secondary);
-            armGrad.addColorStop(0.55, pal.ringA);
-            armGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+            armStrokeGrad.addColorStop(0.0, pal.secondary);
+            armStrokeGrad.addColorStop(0.52, pal.ringA);
+            armStrokeGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
           }
-          ctx.fillStyle = armGrad;
-          ctx.globalAlpha = Math.min(0.62, (0.30 + audioBass * 0.22 + audioMid * 0.14) * coronaAlpha) * (isLight ? 0.7 : 1);
-          ctx.fill();
 
-          // Luminous starlight spine along each spiral arm
+          // Smooth primary spiral nebula path
           ctx.beginPath();
-          for (var spi = 0; spi < armPts; spi++) {
-            if (spi === 0) ctx.moveTo(aux2X[0], aux2Y[0]); else ctx.lineTo(aux2X[spi], aux2Y[spi]);
+          ctx.moveTo(waveX[0], waveY[0]);
+          for (var gi = 1; gi < armPts - 1; gi++) {
+            ctx.quadraticCurveTo(waveX[gi], waveY[gi], (waveX[gi] + waveX[gi + 1]) * 0.5, (waveY[gi] + waveY[gi + 1]) * 0.5);
           }
-          ctx.strokeStyle = isRGB
-            ? ('hsl(' + Math.round((rgbHue + arm * 120 + 25) % 360) + ', 98%, 74%)')
-            : (arm === 1 ? pal.secondary : pal.bright);
-          ctx.lineWidth = 1.6 + audioMid * 1.4;
-          ctx.globalAlpha = 0.86 * coronaAlpha * (isLight ? 0.72 : 1);
+          ctx.lineTo(waveX[armPts - 1], waveY[armPts - 1]);
+
+          // Layer A: Wide Dreamy Nebula Mist
+          ctx.strokeStyle = armStrokeGrad;
+          ctx.lineWidth = Math.max(18, radius * (0.13 + audioBass * 0.08 + audioPunch * 0.04));
+          ctx.globalAlpha = (isLight ? 0.07 : 0.11) * coronaAlpha;
           ctx.stroke();
 
-          // 8 Twinkling 4-Point Acoustic Starbursts per Spiral Arm (24 total!)
-          ctx.strokeStyle = isRGB ? '#ffffff' : pal.bright;
-          ctx.lineWidth = 1.15;
-          ctx.globalAlpha = Math.min(0.95, (0.35 + audioHigh * 0.65 + audioPunch * 0.25) * coronaAlpha) * (isLight ? 0.65 : 1);
-          ctx.beginPath();
-          for (var sb = 4; sb < armPts; sb += 5) {
-            var sAmp = (freqData[4 + sb] || 0) / 255;
-            var starSz = 3.5 + sAmp * 7.5 + audioHigh * 5.5;
-            var sx0 = aux2X[sb], sy0 = aux2Y[sb];
-            ctx.moveTo(sx0 - starSz, sy0);
-            ctx.lineTo(sx0 + starSz, sy0);
-            ctx.moveTo(sx0, sy0 - starSz);
-            ctx.lineTo(sx0, sy0 + starSz);
-          }
+          // Layer B: Soft Silk Dust Stream
+          ctx.lineWidth = Math.max(7, radius * (0.048 + audioMid * 0.03));
+          ctx.globalAlpha = (isLight ? 0.16 : 0.22) * coronaAlpha;
           ctx.stroke();
+
+          // Layer C: Ultra-Fine Starlight Crest Filament
+          ctx.lineWidth = 1.25 + audioHigh * 0.9;
+          ctx.globalAlpha = 0.72 * coronaAlpha * (isLight ? 0.68 : 1);
+          ctx.stroke();
+
+          // Secondary counter-drifting translucent dust veil
+          ctx.beginPath();
+          ctx.moveTo(aux2X[0], aux2Y[0]);
+          for (var gi2 = 1; gi2 < armPts - 1; gi2++) {
+            ctx.quadraticCurveTo(aux2X[gi2], aux2Y[gi2], (aux2X[gi2] + aux2X[gi2 + 1]) * 0.5, (aux2Y[gi2] + aux2Y[gi2 + 1]) * 0.5);
+          }
+          ctx.lineTo(aux2X[armPts - 1], aux2Y[armPts - 1]);
+          ctx.lineWidth = Math.max(10, radius * (0.068 + audioLowMid * 0.045));
+          ctx.globalAlpha = (isLight ? 0.08 : 0.12) * coronaAlpha;
+          ctx.stroke();
+
+          // 4) Soft Glowing Starlight Clusters along the Arm (Delicate Halos + Pinpoint Cores, Zero Harsh Crosses!)
+          for (var sPass = 0; sPass < 2; sPass++) {
+            ctx.fillStyle = sPass === 0 ? armStrokeGrad : (isRGB ? '#ffffff' : pal.bright);
+            ctx.globalAlpha = (sPass === 0 ? 0.24 : 0.88) * coronaAlpha * (isLight ? 0.7 : 1);
+            ctx.beginPath();
+            for (var sb = 3; sb < armPts - 2; sb += 3) {
+              var sTwinkle = 0.45 + 0.55 * Math.sin(sb * 1.7 + gPh * 2.2 + arm * 2.1);
+              var sFade = 1 - (sb / armPts) * 0.55;
+              var sRad = (sPass === 0 ? 6.5 : 1.7) * sFade * (0.65 + sTwinkle * 0.55 + audioHigh * 0.65);
+              var sx0 = (sb % 2 === 0 ? waveX[sb] : aux2X[sb]);
+              var sy0 = (sb % 2 === 0 ? waveY[sb] : aux2Y[sb]);
+              ctx.moveTo(sx0 + sRad, sy0);
+              ctx.arc(sx0, sy0, sRad, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
         }
       }
 
