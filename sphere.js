@@ -62,6 +62,8 @@
   var railDurTime = document.getElementById('railDurTime');
   var railVol = document.getElementById('railVol');
   var railReactBadge = document.getElementById('railReactBadge');
+  var railModeBtn = document.getElementById('railModeBtn');
+  var railModeLabel = document.getElementById('railModeLabel');
   var railTrackList = document.getElementById('railTrackList');
   var railPickLocal = document.getElementById('railPickLocal');
   var railLocalAudioInput = document.getElementById('railLocalAudioInput');
@@ -331,6 +333,75 @@
   var trackLoading = false;
   var playerActivated = false;
   var isSeeking = false;
+  var LOOP_MODES = ['list', 'one', 'shuffle'];
+  var LOOP_META = {
+    list: { name: '列表循环', short: '列表' },
+    one: { name: '单曲循环', short: '单曲' },
+    shuffle: { name: '随机播放', short: '随机' }
+  };
+  var loopMode = 'list';
+  try {
+    var savedLoop = localStorage.getItem('qyx-play-mode-v1');
+    if (savedLoop && LOOP_META[savedLoop]) loopMode = savedLoop;
+  } catch (e) {}
+
+  function syncLoopModeUI() {
+    var meta = LOOP_META[loopMode] || LOOP_META.list;
+    var tip = '播放模式：' + meta.name + '（点击切换）';
+    if (railModeBtn) {
+      railModeBtn.setAttribute('data-mode', loopMode);
+      railModeBtn.title = tip;
+    }
+    if (railModeLabel) railModeLabel.textContent = meta.short;
+    var deckModeBtn = document.getElementById('deckModeBtn');
+    if (deckModeBtn) {
+      deckModeBtn.setAttribute('data-mode', loopMode);
+      deckModeBtn.title = tip;
+      deckModeBtn.setAttribute('aria-label', tip);
+    }
+  }
+
+  function setLoopMode(mode, persist, showToast) {
+    if (!LOOP_META[mode]) mode = 'list';
+    loopMode = mode;
+    syncLoopModeUI();
+    if (persist !== false) {
+      try { localStorage.setItem('qyx-play-mode-v1', loopMode); } catch (e) {}
+    }
+    if (showToast && window.QYX) {
+      window.QYX.toast('♪ 播放模式：' + LOOP_META[loopMode].name);
+    }
+  }
+
+  function cycleLoopMode() {
+    var nextIdx = (LOOP_MODES.indexOf(loopMode) + 1) % LOOP_MODES.length;
+    setLoopMode(LOOP_MODES[nextIdx], true, true);
+    playNoteIdx(nextIdx * 2 + 2, 0.04);
+  }
+
+  function pickRandomTrackIdx() {
+    if (playlist.length <= 1) return 0;
+    var next = currentTrackIdx;
+    for (var tries = 0; tries < 8 && next === currentTrackIdx; tries++) {
+      next = Math.floor(Math.random() * playlist.length);
+    }
+    if (next === currentTrackIdx) next = (currentTrackIdx + 1) % playlist.length;
+    return next;
+  }
+
+  function stepTrack(delta, fromEnded) {
+    if (!playlist.length) return;
+    if (fromEnded && loopMode === 'one') {
+      if (audioEl) audioEl.currentTime = 0;
+      playTrackAt(currentTrackIdx, false);
+      return;
+    }
+    if (loopMode === 'shuffle') {
+      playTrackAt(pickRandomTrackIdx(), false);
+      return;
+    }
+    playTrackAt(currentTrackIdx + delta, false);
+  }
 
   if (audioEl) audioEl.volume = masterVol;
 
@@ -561,7 +632,7 @@
     });
     audioEl.addEventListener('ended', function () {
       trackLoading = false;
-      playTrackAt(currentTrackIdx + 1, false);
+      stepTrack(1, true);
     });
     audioEl.addEventListener('timeupdate', function () {
       if (isSeeking) return;
@@ -585,7 +656,7 @@
   }
 
   if (mpPlayBtn) mpPlayBtn.addEventListener('click', togglePlayPause);
-  if (mpNextBtn) mpNextBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1, false); });
+  if (mpNextBtn) mpNextBtn.addEventListener('click', function () { stepTrack(1, false); });
   if (mpOpenPlaylist) {
     mpOpenPlaylist.addEventListener('click', function () {
       var plNode = nodes.find(function (n) { return n.item.id === 'playlist'; });
@@ -594,9 +665,11 @@
   }
 
   // Bind Right Main-Page Playlist Dock controls
+  if (railModeBtn) railModeBtn.addEventListener('click', cycleLoopMode);
   if (railPlayBtn) railPlayBtn.addEventListener('click', togglePlayPause);
-  if (railPrevBtn) railPrevBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx - 1, false); });
-  if (railNextBtn) railNextBtn.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1, false); });
+  if (railPrevBtn) railPrevBtn.addEventListener('click', function () { stepTrack(-1, false); });
+  if (railNextBtn) railNextBtn.addEventListener('click', function () { stepTrack(1, false); });
+  syncLoopModeUI();
   if (railSeek) {
     railSeek.addEventListener('pointerdown', function () { isSeeking = true; });
     railSeek.addEventListener('pointerup', function () { isSeeking = false; });
@@ -1130,6 +1203,11 @@
           '</div>' +
           '<div class="deck-controls">' +
             '<div class="deck-btns">' +
+              '<button class="deck-btn deck-btn--mode" id="deckModeBtn" type="button" data-mode="' + loopMode + '" title="播放模式：' + (LOOP_META[loopMode] ? LOOP_META[loopMode].name : '列表循环') + '（点击切换）" aria-label="切换播放模式">' +
+                '<svg class="icon icon-mode-list" aria-hidden="true"><use href="#i-repeat"/></svg>' +
+                '<svg class="icon icon-mode-one" aria-hidden="true"><use href="#i-repeat-one"/></svg>' +
+                '<svg class="icon icon-mode-shuffle" aria-hidden="true"><use href="#i-shuffle"/></svg>' +
+              '</button>' +
               '<button class="deck-btn" id="deckPrevBtn" type="button" aria-label="上一首">⏮</button>' +
               '<button class="deck-btn deck-btn--main' + (trackLoading ? ' is-loading' : '') + '" id="deckPlayBtn" type="button" aria-label="播放或暂停">' + (trackLoading ? '···' : (playing ? '❚❚' : '▶')) + '</button>' +
               '<button class="deck-btn" id="deckNextBtn" type="button" aria-label="下一首">⏭</button>' +
@@ -1151,6 +1229,7 @@
           '<input type="file" id="localAudioInput" accept="audio/*" multiple hidden />' +
         '</div>';
 
+      var dmd = document.getElementById('deckModeBtn');
       var dp = document.getElementById('deckPlayBtn');
       var dpr = document.getElementById('deckPrevBtn');
       var dnx = document.getElementById('deckNextBtn');
@@ -1159,9 +1238,10 @@
       var pla = document.getElementById('pickLocalAudio');
       var lai = document.getElementById('localAudioInput');
 
+      if (dmd) dmd.addEventListener('click', cycleLoopMode);
       if (dp) dp.addEventListener('click', togglePlayPause);
-      if (dpr) dpr.addEventListener('click', function () { playTrackAt(currentTrackIdx - 1, false); });
-      if (dnx) dnx.addEventListener('click', function () { playTrackAt(currentTrackIdx + 1, false); });
+      if (dpr) dpr.addEventListener('click', function () { stepTrack(-1, false); });
+      if (dnx) dnx.addEventListener('click', function () { stepTrack(1, false); });
       if (dsk) {
         dsk.addEventListener('pointerdown', function () { isSeeking = true; });
         dsk.addEventListener('pointerup', function () { isSeeking = false; });
@@ -2734,6 +2814,7 @@
       };
     }).concat([
       { title: '播放 / 暂停歌单音乐', sub: '驱动 3D 球体与液态流光日冕实时跳动', tag: 'MUSIC', run: togglePlayPause },
+      { title: '切换播放模式（列表循环 / 单曲循环 / 随机播放）', sub: '循环切换歌单自动切歌方式', tag: 'MODE', run: cycleLoopMode },
       { title: '接入电脑 / 浏览器标签页音频律动', sub: '让球体跟随网易云 / B站 / Spotify 等音频跳动', tag: 'AUDIO', run: function () { setReactMode('system'); } },
       { title: '前往上传歌曲 / 管理歌单', sub: '使用 GitHub Token 上传 MP3/M4A/WAV 到仓库', tag: 'UPLOAD', run: function () { window.location.href = 'upload.html#music'; } },
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
