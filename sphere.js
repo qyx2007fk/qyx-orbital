@@ -1229,8 +1229,8 @@
         '</div>' +
         '<div class="track-list">' + rowsHtml + '</div>' +
         '<div class="local-drop-bar">' +
-          '<button class="btn btn-glass" id="pickLocalAudio" type="button">本地试听 (MP3/WAV)</button>' +
-          '<a class="btn btn-gold" href="upload.html#music">上传歌曲到歌单 ↗</a>' +
+          '<button class="btn btn-glass" id="pickLocalAudio" type="button">本地试听</button>' +
+          '<a class="btn btn-gold" href="upload.html#music">上传歌曲 ↗</a>' +
           '<input type="file" id="localAudioInput" accept="audio/*" multiple hidden />' +
         '</div>';
 
