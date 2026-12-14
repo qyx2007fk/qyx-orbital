@@ -93,6 +93,78 @@
   var extSource = null;
   var reactMode = 'web'; // 'web' | 'system' | 'off'
 
+  // Mobile / iOS WebKit Audio Reactivity Support (Real Pre-Computed Envelopes + Zero-FFT Watchdog)
+  var isIOS = /iP(ad|hone|od)/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  var envFps = 12;
+  var trackEnvelopes = {};
+  var zeroFftFrames = 0;
+  var useEnvelopeFallback = isIOS;
+
+  function decodeB64Bytes(b64) {
+    try {
+      var bin = window.atob(b64);
+      var out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    } catch (e) { return null; }
+  }
+
+  fetch('music/envelopes.json?v=20261214', { cache: 'default' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      if (!data || !data.tracks) return;
+      if (data.fps) envFps = Number(data.fps) || 12;
+      Object.keys(data.tracks).forEach(function (file) {
+        var bytes = decodeB64Bytes(data.tracks[file]);
+        if (bytes && bytes.length >= 4) trackEnvelopes[file] = bytes;
+      });
+    })
+    .catch(function () {});
+
+  function fillFreqFromBands(b, lm, m, h, curTime) {
+    for (var i = 0; i < 64; i++) {
+      var val;
+      if (i < 6) val = b;
+      else if (i < 16) val = lm;
+      else if (i < 38) val = m;
+      else val = h;
+      var ripple = 0.84 + 0.16 * Math.sin(i * 0.55 + curTime * 5.2);
+      freqData[i] = Math.max(0, Math.min(255, Math.round(val * ripple * 255)));
+    }
+  }
+
+  function sampleTrackFallback(outBands) {
+    var curTrack = playlist[currentTrackIdx];
+    var t = audioEl ? (audioEl.currentTime || 0) : 0;
+    var env = (curTrack && curTrack.file) ? trackEnvelopes[curTrack.file] : null;
+    if (env && env.length >= 4) {
+      var totalFrames = (env.length >> 2);
+      var fPos = Math.max(0, Math.min(totalFrames - 1, t * envFps));
+      var i0 = Math.floor(fPos);
+      var i1 = Math.min(totalFrames - 1, i0 + 1);
+      var frac = fPos - i0;
+      var o0 = i0 << 2, o1 = i1 << 2;
+      var b  = ((env[o0]     + (env[o1]     - env[o0])     * frac) / 255);
+      var lm = ((env[o0 + 1] + (env[o1 + 1] - env[o0 + 1]) * frac) / 255);
+      var m  = ((env[o0 + 2] + (env[o1 + 2] - env[o0 + 2]) * frac) / 255);
+      var h  = ((env[o0 + 3] + (env[o1 + 3] - env[o0 + 3]) * frac) / 255);
+      outBands[0] = Math.min(1, b * 1.08);
+      outBands[1] = Math.min(1, lm * 1.12);
+      outBands[2] = Math.min(1, m * 1.2);
+      outBands[3] = Math.min(1, h * 1.25);
+    } else {
+      // Smooth time-locked musical fallback for local/unindexed MP3s on iOS
+      var beat = Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 3.8), 2.4);
+      var swell = 0.5 + 0.5 * Math.sin(t * 0.65);
+      outBands[0] = Math.min(1, 0.24 + beat * 0.52 + swell * 0.16);
+      outBands[1] = Math.min(1, 0.20 + (0.5 + 0.5 * Math.cos(t * 4.4)) * 0.36 + swell * 0.15);
+      outBands[2] = Math.min(1, 0.18 + (0.5 + 0.5 * Math.sin(t * 6.3 + 1.1)) * 0.34 + swell * 0.16);
+      outBands[3] = Math.min(1, 0.14 + (0.5 + 0.5 * Math.cos(t * 9.7)) * 0.32 + beat * 0.14);
+    }
+    fillFreqFromBands(outBands[0], outBands[1], outBands[2], outBands[3], t);
+  }
+  var fallbackBands = new Float32Array(4);
+
   // Pre-computed audio energy scalars (updated once per frame)
   var audioBass = 0;
   var audioLowMid = 0;
@@ -137,6 +209,9 @@
   }
 
   function connectAudioElement() {
+    // On iOS WebKit, createMediaElementSource yields all-zero FFT on streaming <audio> and can silence playback.
+    // Let iOS play <audio> natively via AVFoundation while driving visuals from real pre-computed FFT envelopes!
+    if (isIOS) return;
     ensureAudio();
     if (!audioCtx || !analyser || !audioEl || mediaElSource) return;
     try {
@@ -146,6 +221,15 @@
       mediaElSource.connect(analyser);
     } catch (e) {}
   }
+
+  // Unlock Web Audio Context on first mobile touch/click gesture
+  function unlockAudioGesture() {
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(function () {});
+    }
+  }
+  window.addEventListener('touchstart', unlockAudioGesture, { passive: true });
+  window.addEventListener('pointerdown', unlockAudioGesture, { passive: true });
 
   function stopExternalCapture() {
     if (extSource) {
@@ -2314,19 +2398,44 @@
     var isRGB = Boolean(pal.isRGB);
     var cacheKey = (isLight ? 'L' : 'D') + paletteIdx;
 
-    // 0. Sample Real-Time Audio FFT Spectrum (4-Band Expressive Smoothing + Beat Punch, Zero GC!)
-    var audioActive = analyser && reactMode !== 'off' && (reactMode !== 'web' || isTrackPlaying());
+    // 0. Sample Real-Time Audio FFT Spectrum (Live AnalyserNode + Seamless Mobile/iOS Real-Envelope Fallback, Zero GC!)
+    var audioActive = reactMode !== 'off' && ((reactMode === 'web' && isTrackPlaying()) || (reactMode === 'system' && Boolean(analyser)));
     if (audioActive) {
-      analyser.getByteFrequencyData(freqData);
-      var bSum = 0, lmSum = 0, mSum = 0, hSum = 0;
-      for (var bi = 1; bi < 6; bi++) bSum += freqData[bi];
-      for (var lmi = 6; lmi < 16; lmi++) lmSum += freqData[lmi];
-      for (var mi = 16; mi < 38; mi++) mSum += freqData[mi];
-      for (var hi = 38; hi < 84; hi++) hSum += freqData[hi];
-      var bNow = Math.min(1, (bSum / (5 * 255)) * 1.18);
-      var lmNow = Math.min(1, (lmSum / (10 * 255)) * 1.35);
-      var mNow = Math.min(1, (mSum / (22 * 255)) * 1.65);
-      var hNow = Math.min(1, (hSum / (46 * 255)) * 2.1);
+      var bNow = 0, lmNow = 0, mNow = 0, hNow = 0;
+      var readFromFallback = (reactMode === 'web' && useEnvelopeFallback);
+
+      if (!readFromFallback && analyser) {
+        analyser.getByteFrequencyData(freqData);
+        var bSum = 0, lmSum = 0, mSum = 0, hSum = 0;
+        for (var bi = 1; bi < 6; bi++) bSum += freqData[bi];
+        for (var lmi = 6; lmi < 16; lmi++) lmSum += freqData[lmi];
+        for (var mi = 16; mi < 38; mi++) mSum += freqData[mi];
+        for (var hi = 38; hi < 84; hi++) hSum += freqData[hi];
+        var rawTotal = bSum + lmSum + mSum + hSum;
+
+        if (rawTotal > 0) {
+          zeroFftFrames = 0;
+          bNow = Math.min(1, (bSum / (5 * 255)) * 1.18);
+          lmNow = Math.min(1, (lmSum / (10 * 255)) * 1.35);
+          mNow = Math.min(1, (mSum / (22 * 255)) * 1.65);
+          hNow = Math.min(1, (hSum / (46 * 255)) * 2.1);
+        } else if (reactMode === 'web' && audioEl && audioEl.currentTime > 0.18) {
+          // Watchdog: if mobile browser WebKit/WebView returns all-zero FFT while audio plays, engage real envelope!
+          zeroFftFrames++;
+          if (zeroFftFrames > 14) {
+            useEnvelopeFallback = true;
+            readFromFallback = true;
+          }
+        }
+      }
+
+      if (readFromFallback && !trackLoading) {
+        sampleTrackFallback(fallbackBands);
+        bNow = fallbackBands[0];
+        lmNow = fallbackBands[1];
+        mNow = fallbackBands[2];
+        hNow = fallbackBands[3];
+      }
 
       audioBass += (bNow - audioBass) * 0.14;
       audioLowMid += (lmNow - audioLowMid) * 0.13;
