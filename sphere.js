@@ -2691,7 +2691,7 @@
         }
 
       } else if (shapeIdx === 2) {
-        // ── HELIX: Ethereal 3D Silk DNA Ribbons, Translucent Membrane & Curved Pearl Arcs ──
+        // ── HELIX: Wide Velvety Dual-Strand Silk Aurora Ribbons & Luminous Pearls (Zero Sharp Lines or End-Cap Bars!) ──
         var hSegs = 64;
         var hPh = coronaPhase * 0.92;
         var hSwell = audioBass * 0.24 + audioLowMid * 0.14 + audioPunch * 0.12;
@@ -2700,8 +2700,7 @@
         for (var hi2 = 0; hi2 < hSegs; hi2++) {
           var fracH = hi2 / (hSegs - 1);
           var ht = fracH * 2 - 1;
-          var env = Math.sin(fracH * Math.PI); // Smooth taper at both poles
-          // Smooth organic traveling waves along the helix (zero jagged FFT jitter!)
+          var env = Math.sin(fracH * Math.PI);
           var organic =
             (0.55 + 0.45 * Math.sin(fracH * Math.PI * 3.0 - hPh * 1.35)) * (audioBass * 0.22 + audioLowMid * 0.14) +
             (0.50 + 0.50 * Math.cos(fracH * Math.PI * 5.0 + hPh * 1.75)) * (audioMid * 0.16 + audioHigh * 0.10);
@@ -2725,70 +2724,40 @@
           var bp = 3.15 / (3.15 - bz2);
           auxX[hi2] = cx + bx1 * radius * bp;
           auxY[hi2] = cy + by2 * radius * bp;
-
-          // Central axis point (for gracefully bowed internal energy arcs)
-          var cy2 = hy * cosX, cz2 = hy * sinX;
-          var cp = 3.15 / (3.15 - cz2);
-          aux2X[hi2] = cx;
-          aux2Y[hi2] = cy + cy2 * radius * cp;
         }
 
-        // 1) Translucent Silk Membrane gently woven between the two DNA strands
-        ctx.beginPath();
-        ctx.moveTo(waveX[0], waveY[0]);
-        for (var mi2 = 1; mi2 < hSegs - 1; mi2++) {
-          ctx.quadraticCurveTo(waveX[mi2], waveY[mi2], (waveX[mi2] + waveX[mi2 + 1]) * 0.5, (waveY[mi2] + waveY[mi2 + 1]) * 0.5);
-        }
-        ctx.lineTo(waveX[hSegs - 1], waveY[hSegs - 1]);
-        ctx.lineTo(auxX[hSegs - 1], auxY[hSegs - 1]);
-        for (var mi3 = hSegs - 2; mi3 > 0; mi3--) {
-          ctx.quadraticCurveTo(auxX[mi3], auxY[mi3], (auxX[mi3] + auxX[mi3 - 1]) * 0.5, (auxY[mi3] + auxY[mi3 - 1]) * 0.5);
-        }
-        ctx.closePath();
-
-        var helixGrad = ctx.createLinearGradient(cx, cy - radius * 1.15, cx, cy + radius * 1.15);
+        var helixGradA = ctx.createLinearGradient(cx, cy - radius * 1.2, cx, cy + radius * 1.2);
+        var helixGradB = ctx.createLinearGradient(cx, cy - radius * 1.2, cx, cy + radius * 1.2);
         if (isRGB) {
-          helixGrad.addColorStop(0.0, 'hsla(' + Math.round(rgbHue) + ', 96%, 64%, 0)');
-          helixGrad.addColorStop(0.22, 'hsla(' + Math.round((rgbHue + 60) % 360) + ', 96%, 64%, 0.52)');
-          helixGrad.addColorStop(0.50, 'hsla(' + Math.round((rgbHue + 165) % 360) + ', 96%, 62%, 0.65)');
-          helixGrad.addColorStop(0.78, 'hsla(' + Math.round((rgbHue + 265) % 360) + ', 96%, 64%, 0.52)');
-          helixGrad.addColorStop(1.0, 'hsla(' + Math.round((rgbHue + 330) % 360) + ', 96%, 64%, 0)');
+          helixGradA.addColorStop(0.0, 'hsla(' + Math.round(rgbHue) + ', 96%, 64%, 0)');
+          helixGradA.addColorStop(0.20, 'hsla(' + Math.round((rgbHue + 55) % 360) + ', 96%, 64%, 0.85)');
+          helixGradA.addColorStop(0.50, 'hsla(' + Math.round((rgbHue + 150) % 360) + ', 96%, 64%, 0.95)');
+          helixGradA.addColorStop(0.80, 'hsla(' + Math.round((rgbHue + 245) % 360) + ', 96%, 64%, 0.85)');
+          helixGradA.addColorStop(1.0, 'hsla(' + Math.round((rgbHue + 310) % 360) + ', 96%, 64%, 0)');
+
+          helixGradB.addColorStop(0.0, 'hsla(' + Math.round((rgbHue + 180) % 360) + ', 96%, 64%, 0)');
+          helixGradB.addColorStop(0.20, 'hsla(' + Math.round((rgbHue + 235) % 360) + ', 96%, 64%, 0.85)');
+          helixGradB.addColorStop(0.50, 'hsla(' + Math.round((rgbHue + 330) % 360) + ', 96%, 64%, 0.95)');
+          helixGradB.addColorStop(0.80, 'hsla(' + Math.round((rgbHue + 65) % 360) + ', 96%, 64%, 0.85)');
+          helixGradB.addColorStop(1.0, 'hsla(' + Math.round((rgbHue + 130) % 360) + ', 96%, 64%, 0)');
         } else {
-          helixGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
-          helixGrad.addColorStop(0.24, pal.ringB);
-          helixGrad.addColorStop(0.50, pal.primary);
-          helixGrad.addColorStop(0.76, pal.ringA);
-          helixGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
-        }
-        ctx.fillStyle = helixGrad;
-        ctx.globalAlpha = Math.min(0.42, (0.18 + audioBass * 0.16 + audioMid * 0.10) * coronaAlpha) * (isLight ? 0.65 : 1);
-        ctx.fill();
+          helixGradA.addColorStop(0.0, 'rgba(0,0,0,0)');
+          helixGradA.addColorStop(0.22, pal.primary);
+          helixGradA.addColorStop(0.50, pal.bright);
+          helixGradA.addColorStop(0.78, pal.primary);
+          helixGradA.addColorStop(1.0, 'rgba(0,0,0,0)');
 
-        // 2) 14 Graceful Bowed S-Curve Silk Bridges (strictly inside strands, pole-faded!)
+          helixGradB.addColorStop(0.0, 'rgba(0,0,0,0)');
+          helixGradB.addColorStop(0.22, pal.secondary);
+          helixGradB.addColorStop(0.50, pal.primary);
+          helixGradB.addColorStop(0.78, pal.secondary);
+          helixGradB.addColorStop(1.0, 'rgba(0,0,0,0)');
+        }
+
+        // Wide Lush Dual Silk Ribbons (No Center Line, No Straight Cap Lines!)
         ctx.lineCap = 'round';
-        for (var rk = 1; rk <= 14; rk++) {
-          var rFrac = rk / 15;
-          var rIdx = Math.round(rFrac * (hSegs - 1));
-          var poleFade = Math.sin(rFrac * Math.PI);
-          var wavePulse = 0.5 + 0.5 * Math.sin(rFrac * Math.PI * 3.5 - hPh * 1.8);
-          var bow = (14 + audioMid * 26 + audioPunch * 12) * poleFade * Math.sin(rk * 1.1 + hPh);
-
-          ctx.beginPath();
-          ctx.moveTo(waveX[rIdx], waveY[rIdx]);
-          ctx.quadraticCurveTo(aux2X[rIdx], aux2Y[rIdx] + bow, auxX[rIdx], auxY[rIdx]);
-          ctx.strokeStyle = isRGB
-            ? ('hsla(' + Math.round((rgbHue + rFrac * 240) % 360) + ', 96%, 70%, 0.9)')
-            : (wavePulse > 0.6 ? pal.bright : pal.primary);
-          ctx.lineWidth = 0.9 + poleFade * (0.9 + audioMid * 1.3);
-          ctx.globalAlpha = poleFade * (0.22 + wavePulse * 0.42 + audioHigh * 0.2) * coronaAlpha * (isLight ? 0.72 : 1);
-          ctx.stroke();
-        }
-
-        // 3) Smooth Triple-Layer Ethereal DNA Strands (Wide Silk Mist -> Warm Glow -> Fine Specular Hairline)
-        var strandCols = [
-          isRGB ? helixGrad : pal.bright,
-          isRGB ? ('hsl(' + Math.round((rgbHue + 185) % 360) + ', 96%, 68%)') : pal.secondary
-        ];
+        ctx.lineJoin = 'round';
+        var strandCols = [helixGradA, helixGradB];
         var strandArrs = [[waveX, waveY], [auxX, auxY]];
         for (var st = 0; st < 2; st++) {
           var sxA = strandArrs[st][0], syA = strandArrs[st][1];
@@ -2800,34 +2769,30 @@
           ctx.lineTo(sxA[hSegs - 1], syA[hSegs - 1]);
 
           ctx.strokeStyle = strandCols[st];
-          // Soft outer silk aura
-          ctx.lineWidth = 14 + audioBass * 12 + audioPunch * 6;
-          ctx.globalAlpha = (isLight ? 0.08 : 0.13) * coronaAlpha;
+          // Extra-wide dreamy silk mist veil
+          ctx.lineWidth = Math.max(28, radius * 0.16) + audioBass * 28 + audioPunch * 14;
+          ctx.globalAlpha = (isLight ? 0.10 : 0.15) * coronaAlpha;
           ctx.stroke();
-          // Mid luminous body
-          ctx.lineWidth = 5 + audioMid * 4;
-          ctx.globalAlpha = (isLight ? 0.20 : 0.30) * coronaAlpha;
-          ctx.stroke();
-          // Crisp delicate specular filament
-          ctx.lineWidth = 1.45 + audioHigh * 0.9;
-          ctx.globalAlpha = 0.88 * coronaAlpha * (isLight ? 0.78 : 1);
+          // Rich wide luminous silk band
+          ctx.lineWidth = Math.max(15, radius * 0.088) + audioBass * 14 + audioMid * 9;
+          ctx.globalAlpha = (isLight ? 0.22 : 0.30) * coronaAlpha;
           ctx.stroke();
         }
 
-        // 4) Soft Glowing Luminous Pearls gliding along the two silk strands
+        // Soft Glowing Luminous Pearls gliding gently along the widened silk ribbons
         for (var passP = 0; passP < 2; passP++) {
           ctx.fillStyle = passP === 0 ? (isRGB ? rgbGrad : pal.primary) : (isRGB ? '#ffffff' : pal.bright);
-          ctx.globalAlpha = (passP === 0 ? 0.26 : 0.9) * coronaAlpha * (isLight ? 0.78 : 1);
+          ctx.globalAlpha = (passP === 0 ? 0.24 : 0.86) * coronaAlpha * (isLight ? 0.75 : 1);
           ctx.beginPath();
           for (var phk = 0; phk < 10; phk++) {
             var pFrac = ((phk / 10) + coronaPhase * (phk % 2 === 0 ? 0.09 : -0.09)) % 1;
             if (pFrac < 0) pFrac += 1;
             var pEnv = Math.sin(pFrac * Math.PI);
-            if (pEnv < 0.12) continue;
+            if (pEnv < 0.14) continue;
             var pIdx = Math.min(hSegs - 1, Math.floor(pFrac * hSegs));
             var pxArr = phk % 2 === 0 ? waveX : auxX;
             var pyArr = phk % 2 === 0 ? waveY : auxY;
-            var pRad = (passP === 0 ? 7.5 : 2.1) * pEnv * (0.85 + audioHigh * 0.65 + audioPunch * 0.35);
+            var pRad = (passP === 0 ? 8.5 : 2.1) * pEnv * (0.85 + audioHigh * 0.65 + audioPunch * 0.35);
             ctx.moveTo(pxArr[pIdx] + pRad, pyArr[pIdx]);
             ctx.arc(pxArr[pIdx], pyArr[pIdx], pRad, 0, Math.PI * 2);
           }
@@ -2954,18 +2919,13 @@
 
           // Layer A: Wide Dreamy Nebula Mist
           ctx.strokeStyle = armStrokeGrad;
-          ctx.lineWidth = Math.max(18, radius * (0.13 + audioBass * 0.08 + audioPunch * 0.04));
-          ctx.globalAlpha = (isLight ? 0.07 : 0.11) * coronaAlpha;
+          ctx.lineWidth = Math.max(20, radius * (0.145 + audioBass * 0.09 + audioPunch * 0.045));
+          ctx.globalAlpha = (isLight ? 0.08 : 0.12) * coronaAlpha;
           ctx.stroke();
 
-          // Layer B: Soft Silk Dust Stream
-          ctx.lineWidth = Math.max(7, radius * (0.048 + audioMid * 0.03));
-          ctx.globalAlpha = (isLight ? 0.16 : 0.22) * coronaAlpha;
-          ctx.stroke();
-
-          // Layer C: Ultra-Fine Starlight Crest Filament
-          ctx.lineWidth = 1.25 + audioHigh * 0.9;
-          ctx.globalAlpha = 0.72 * coronaAlpha * (isLight ? 0.68 : 1);
+          // Layer B: Soft Silk Dust Stream (no sharp center line)
+          ctx.lineWidth = Math.max(9, radius * (0.06 + audioMid * 0.036));
+          ctx.globalAlpha = (isLight ? 0.18 : 0.24) * coronaAlpha;
           ctx.stroke();
 
           // Secondary counter-drifting translucent dust veil
