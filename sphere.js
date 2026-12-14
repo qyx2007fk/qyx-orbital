@@ -1424,8 +1424,16 @@
       labelsToggle.setAttribute('aria-pressed', String(!labelsVisible));
       labelsToggle.title = labelsVisible ? '隐藏星球标签' : '显示星球标签';
     }
+    if (uiPrefs) {
+      uiPrefs.sphereLabels = labelsVisible;
+      var cb = document.querySelector('#settingsList input[data-ui-key="sphereLabels"]');
+      if (cb) cb.checked = labelsVisible;
+    }
     if (persist !== false) {
-      try { localStorage.setItem('qyx-labels-visible-v1', labelsVisible ? '1' : '0'); } catch (e) {}
+      try {
+        localStorage.setItem('qyx-labels-visible-v1', labelsVisible ? '1' : '0');
+        if (uiPrefs) localStorage.setItem('qyx-ui-prefs-v1', JSON.stringify(uiPrefs));
+      } catch (e) {}
     }
     if (showToast && window.QYX) {
       window.QYX.toast(labelsVisible ? '✦ 已显示星球标签' : '✦ 已隐藏星球标签（纯净视角）');
@@ -1715,7 +1723,339 @@
     });
   }
 
-  // Restore saved spectrum skin & planet spin speed
+  /* ---------------------------------------------------------
+     8.5 Customizable UI Visibility Settings & Startup Onboarding Tour
+     --------------------------------------------------------- */
+  var UI_PREF_DEFAULTS = {
+    introHeader: true,
+    quickLocate: true,
+    rightMusic: true,
+    sphereLabels: true,
+    ctrlDock: true,
+    catDock: true,
+    miniPlayer: true,
+    clock: true,
+    rightMeta: true
+  };
+  var uiPrefs = Object.assign({}, UI_PREF_DEFAULTS);
+  var settingsBtn = document.getElementById('settingsBtn');
+  var settingsModal = document.getElementById('settingsModal');
+  var settingsClose = document.getElementById('settingsClose');
+  var settingsZen = document.getElementById('settingsZen');
+  var settingsReset = document.getElementById('settingsReset');
+  var settingsReplayTour = document.getElementById('settingsReplayTour');
+  var settingInputs = Array.prototype.slice.call(document.querySelectorAll('#settingsList input[data-ui-key]'));
+
+  var UI_ATTR_MAP = {
+    introHeader: 'data-hide-intro',
+    quickLocate: 'data-hide-locate',
+    rightMusic: 'data-hide-music',
+    ctrlDock: 'data-hide-ctrl',
+    catDock: 'data-hide-cat',
+    miniPlayer: 'data-hide-mini',
+    clock: 'data-hide-clock',
+    rightMeta: 'data-hide-meta'
+  };
+
+  function applyUiPrefs(persist) {
+    Object.keys(UI_ATTR_MAP).forEach(function (k) {
+      if (!appEl) return;
+      if (uiPrefs[k] === false) appEl.setAttribute(UI_ATTR_MAP[k], '1');
+      else appEl.removeAttribute(UI_ATTR_MAP[k]);
+    });
+    setLabelsVisible(uiPrefs.sphereLabels !== false, false, false);
+    settingInputs.forEach(function (inp) {
+      var key = inp.getAttribute('data-ui-key');
+      if (key && key in uiPrefs) inp.checked = uiPrefs[key] !== false;
+    });
+    if (persist !== false) {
+      try {
+        localStorage.setItem('qyx-ui-prefs-v1', JSON.stringify(uiPrefs));
+        localStorage.setItem('qyx-labels-visible-v1', uiPrefs.sphereLabels !== false ? '1' : '0');
+      } catch (e) {}
+    }
+  }
+
+  function openSettings() {
+    if (!settingsModal) return;
+    settingInputs.forEach(function (inp) {
+      var key = inp.getAttribute('data-ui-key');
+      if (key && key in uiPrefs) inp.checked = uiPrefs[key] !== false;
+    });
+    settingsModal.hidden = false;
+  }
+  function closeSettings() {
+    if (settingsModal) settingsModal.hidden = true;
+  }
+
+  if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
+  if (settingsClose) settingsClose.addEventListener('click', closeSettings);
+  if (settingsModal) {
+    settingsModal.addEventListener('click', function (e) {
+      if (e.target === settingsModal) closeSettings();
+    });
+  }
+  settingInputs.forEach(function (inp) {
+    inp.addEventListener('change', function () {
+      var key = inp.getAttribute('data-ui-key');
+      if (!key) return;
+      uiPrefs[key] = inp.checked;
+      applyUiPrefs(true);
+      playNoteIdx(inp.checked ? 5 : 2, 0.035);
+    });
+  });
+  if (settingsZen) {
+    settingsZen.addEventListener('click', function () {
+      uiPrefs = Object.assign({}, UI_PREF_DEFAULTS, {
+        introHeader: false,
+        quickLocate: false,
+        rightMusic: false,
+        sphereLabels: false,
+        ctrlDock: false,
+        catDock: false,
+        miniPlayer: false,
+        rightMeta: false
+      });
+      applyUiPrefs(true);
+      closeSettings();
+      if (window.QYX) window.QYX.toast('✦ 已进入纯净沉浸模式，点右上设置图标可随时恢复');
+    });
+  }
+  if (settingsReset) {
+    settingsReset.addEventListener('click', function () {
+      uiPrefs = Object.assign({}, UI_PREF_DEFAULTS);
+      applyUiPrefs(true);
+      playChordSweep();
+      if (window.QYX) window.QYX.toast('✦ 已恢复全部界面模块显示');
+    });
+  }
+
+  // Interactive Startup Onboarding Spotlight Tour
+  var tourOverlay = document.getElementById('tourOverlay');
+  var tourSpotlight = document.getElementById('tourSpotlight');
+  var tourCard = document.getElementById('tourCard');
+  var tourStepBadge = document.getElementById('tourStepBadge');
+  var tourTitle = document.getElementById('tourTitle');
+  var tourDesc = document.getElementById('tourDesc');
+  var tourKeys = document.getElementById('tourKeys');
+  var tourDots = document.getElementById('tourDots');
+  var tourPrev = document.getElementById('tourPrev');
+  var tourNext = document.getElementById('tourNext');
+  var tourSkip = document.getElementById('tourSkip');
+
+  var TOUR_ALL_STEPS = [
+    {
+      orbCenter: true,
+      title: '欢迎来到 QYX 3D 交互空间站',
+      desc: '全站作品、摄影存档、个人歌单与实用资源都凝聚在这颗实时 3D 星球上，支持自由拖拽、缩放与音频流光律动。',
+      keys: [['拖拽', '旋转星球'], ['滚轮', '缩放视角'], ['双击 / Space', '引力冲击波'], ['点击节点', '展开详情']]
+    },
+    {
+      selector: '.hud-actions',
+      pad: 8,
+      radius: 999,
+      title: '顶部功能工具栏',
+      desc: '这里集合了「音频响应」、「星轨捕手」3D 流星小游戏、全局检索、交互合成音效、界面显示设置与深浅主题切换。',
+      keys: [['音频响应', '开启律动'], ['星轨捕手', '30s 小游戏'], ['⌘K', '全局搜索'], ['设置图标', '自定义界面']]
+    },
+    {
+      selector: '#railIndex',
+      pad: 8,
+      radius: 18,
+      title: '精选直达与球面探索进度',
+      desc: '点击精选项目可直接旋转定位到对应节点；底部会记录 17 个球面节点的探索进度，点「随机跃迁」探索未发现内容。',
+      keys: [['01–05', '一键直达'], ['探索进度', '收集全部节点'], ['随机跃迁', '探索未知']]
+    },
+    {
+      selector: '#musicRail',
+      fallback: '#audioReactBtn',
+      pad: 8,
+      radius: 18,
+      title: '歌单播放与液态流光律动',
+      desc: '直接点播你的歌单歌曲，或切换到「电脑音」捕捉系统/标签页音频，驱动星球与三层液态流光日冕随音乐实时律动。',
+      keys: [['▶ 播放', '驱动星球律动'], ['电脑音', '跟随其他音乐'], ['本地试听', '支持拖入 MP3']]
+    },
+    {
+      selector: '.ctrl-dock',
+      pad: 8,
+      radius: 999,
+      title: '星球操控舱与纯净视角',
+      desc: '切换 4 种 3D 空间形态、炫彩 RGB 流光皮肤、一键隐藏/显示球面全部标签、暂停自转与无级调节转速倍率。',
+      keys: [['SPHERE', '4 种 3D 形态'], ['RGB', '炫彩流光皮肤'], ['👁 图标', '隐藏全部标签'], ['❚❚ / 1.0×', '暂停与调速']]
+    }
+  ];
+
+  var activeTourSteps = [];
+  var tourIdx = 0;
+
+  function resolveTourTarget(step) {
+    if (step.orbCenter) return null;
+    var el = step.selector ? document.querySelector(step.selector) : null;
+    if (el) {
+      var r = el.getBoundingClientRect();
+      if (r.width > 8 && r.height > 8) return el;
+    }
+    if (step.fallback) {
+      var fb = document.querySelector(step.fallback);
+      if (fb) {
+        var fr = fb.getBoundingClientRect();
+        if (fr.width > 8 && fr.height > 8) return fb;
+      }
+    }
+    return null;
+  }
+
+  function positionTourStep() {
+    if (!tourOverlay || tourOverlay.hidden || !activeTourSteps.length) return;
+    var step = activeTourSteps[tourIdx];
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var rect;
+
+    if (step.orbCenter) {
+      var orbD = Math.min(vw, vh) * (vw <= 640 ? 0.68 : 0.6);
+      rect = {
+        left: vw * 0.5 - orbD * 0.5,
+        top: vh * 0.5 - orbD * 0.5,
+        width: orbD,
+        height: orbD,
+        radius: 999
+      };
+    } else {
+      var targetEl = resolveTourTarget(step);
+      if (targetEl) {
+        var r = targetEl.getBoundingClientRect();
+        var pad = step.pad || 8;
+        rect = {
+          left: Math.max(6, r.left - pad),
+          top: Math.max(6, r.top - pad),
+          width: Math.min(vw - 12, r.width + pad * 2),
+          height: Math.min(vh - 12, r.height + pad * 2),
+          radius: step.radius || 16
+        };
+      } else {
+        rect = { left: vw * 0.5 - 120, top: vh * 0.5 - 120, width: 240, height: 240, radius: 999 };
+      }
+    }
+
+    if (tourSpotlight) {
+      tourSpotlight.style.left = Math.round(rect.left) + 'px';
+      tourSpotlight.style.top = Math.round(rect.top) + 'px';
+      tourSpotlight.style.width = Math.round(rect.width) + 'px';
+      tourSpotlight.style.height = Math.round(rect.height) + 'px';
+      tourSpotlight.style.borderRadius = (rect.radius === 999 ? '50%' : rect.radius + 'px');
+    }
+
+    if (tourCard) {
+      var cardW = Math.min(370, vw - 28);
+      var cardH = tourCard.offsetHeight || 225;
+      var gap = 16;
+      var left, top;
+
+      if (vw <= 720) {
+        left = (vw - cardW) * 0.5;
+        var spotCenterY = rect.top + rect.height * 0.5;
+        if (spotCenterY > vh * 0.52) {
+          top = Math.max(14, rect.top - cardH - gap);
+        } else {
+          top = Math.min(vh - cardH - 18, rect.top + rect.height + gap);
+        }
+      } else if (step.orbCenter) {
+        left = (vw - cardW) * 0.5;
+        top = Math.min(vh - cardH - 22, rect.top + rect.height - cardH * 0.45);
+      } else if (rect.left > cardW + gap + 24 && rect.height > vh * 0.32) {
+        // Spotlight on right side -> place card to its left
+        left = rect.left - cardW - gap;
+        top = rect.top + (rect.height - cardH) * 0.35;
+      } else if (vw - (rect.left + rect.width) > cardW + gap + 24 && rect.height > vh * 0.32) {
+        // Spotlight on left side -> place card to its right
+        left = rect.left + rect.width + gap;
+        top = rect.top + (rect.height - cardH) * 0.35;
+      } else if (rect.top > cardH + gap + 20) {
+        // Spotlight near bottom -> place card above
+        left = rect.left + rect.width * 0.5 - cardW * 0.5;
+        top = rect.top - cardH - gap;
+      } else {
+        // Spotlight near top -> place card below
+        left = rect.left + rect.width * 0.5 - cardW * 0.5;
+        top = rect.top + rect.height + gap;
+      }
+
+      left = Math.max(14, Math.min(vw - cardW - 14, left));
+      top = Math.max(14, Math.min(vh - cardH - 14, top));
+      tourCard.style.left = Math.round(left) + 'px';
+      tourCard.style.top = Math.round(top) + 'px';
+    }
+  }
+
+  function renderTourStep() {
+    if (!activeTourSteps.length) { endTour(true); return; }
+    var step = activeTourSteps[tourIdx];
+    var total = activeTourSteps.length;
+    if (tourStepBadge) tourStepBadge.textContent = 'GUIDE ' + String(tourIdx + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+    if (tourTitle) tourTitle.textContent = step.title;
+    if (tourDesc) tourDesc.textContent = step.desc;
+    if (tourKeys) {
+      tourKeys.innerHTML = (step.keys || []).map(function (kv) {
+        return '<span class="tour-key-chip"><b>' + escHtml(kv[0]) + '</b>' + escHtml(kv[1]) + '</span>';
+      }).join('');
+    }
+    if (tourDots) {
+      tourDots.innerHTML = activeTourSteps.map(function (_, i) {
+        return '<i' + (i === tourIdx ? ' class="is-active"' : '') + '></i>';
+      }).join('');
+    }
+    if (tourPrev) tourPrev.disabled = tourIdx === 0;
+    if (tourNext) tourNext.textContent = tourIdx === total - 1 ? '开始探索 ✦' : '下一步 →';
+    positionTourStep();
+  }
+
+  function startTour(force) {
+    if (!tourOverlay) return;
+    if (!force) {
+      try { if (localStorage.getItem('qyx-tour-done-v1') === '1') return; } catch (e) {}
+    }
+    closeInspector();
+    closeSettings();
+    activeTourSteps = TOUR_ALL_STEPS.filter(function (step) {
+      return step.orbCenter || Boolean(resolveTourTarget(step));
+    });
+    if (!activeTourSteps.length) return;
+    tourIdx = 0;
+    tourOverlay.hidden = false;
+    renderTourStep();
+    window.requestAnimationFrame(positionTourStep);
+  }
+
+  function endTour(markDone) {
+    if (tourOverlay) tourOverlay.hidden = true;
+    if (markDone !== false) {
+      try { localStorage.setItem('qyx-tour-done-v1', '1'); } catch (e) {}
+    }
+  }
+
+  if (tourPrev) tourPrev.addEventListener('click', function () {
+    if (tourIdx > 0) { tourIdx--; renderTourStep(); }
+  });
+  if (tourNext) tourNext.addEventListener('click', function () {
+    if (tourIdx < activeTourSteps.length - 1) { tourIdx++; renderTourStep(); }
+    else { endTour(true); if (window.QYX) window.QYX.toast('✦ 欢迎探索 QYX 3D 空间站，右上设置可自定义界面'); }
+  });
+  if (tourSkip) tourSkip.addEventListener('click', function () { endTour(true); });
+  if (tourOverlay) {
+    tourOverlay.addEventListener('click', function (e) {
+      if (e.target === tourOverlay) endTour(true);
+    });
+  }
+  if (settingsReplayTour) {
+    settingsReplayTour.addEventListener('click', function () {
+      closeSettings();
+      startTour(true);
+    });
+  }
+  window.addEventListener('resize', positionTourStep, { passive: true });
+
+  // Restore saved spectrum skin, planet spin speed & UI visibility preferences
   try {
     var savedPal = parseInt(localStorage.getItem('qyx-palette-v1') || '0', 10);
     if (!isNaN(savedPal) && savedPal >= 0 && savedPal < PALETTES.length) applyPalette(savedPal, false);
@@ -1723,13 +2063,27 @@
     var savedSpd = localStorage.getItem('qyx-spin-speed-v1');
     if (savedSpd !== null && savedSpd !== '') setSpinSpeed(Number(savedSpd), false, false);
     else setSpinSpeed(1.0, false, false);
-    var savedLbl = localStorage.getItem('qyx-labels-visible-v1');
-    setLabelsVisible(savedLbl !== '0', false, false);
+    var savedPrefsRaw = localStorage.getItem('qyx-ui-prefs-v1');
+    if (savedPrefsRaw) {
+      var parsedPrefs = JSON.parse(savedPrefsRaw);
+      if (parsedPrefs && typeof parsedPrefs === 'object') {
+        Object.keys(UI_PREF_DEFAULTS).forEach(function (k) {
+          if (typeof parsedPrefs[k] === 'boolean') uiPrefs[k] = parsedPrefs[k];
+        });
+      }
+    } else {
+      var savedLbl = localStorage.getItem('qyx-labels-visible-v1');
+      if (savedLbl === '0') uiPrefs.sphereLabels = false;
+    }
+    applyUiPrefs(false);
   } catch (e) {
     applyPalette(0, false);
     setSpinSpeed(1.0, false, false);
-    setLabelsVisible(true, false, false);
+    applyUiPrefs(false);
   }
+
+  // Launch interactive onboarding tour automatically on first visit
+  window.setTimeout(function () { startTour(false); }, 480);
 
   /* ---------------------------------------------------------
      9. Drag, Double-Click Pulse, Local Audio Drop & Keyboard
@@ -1781,6 +2135,23 @@
   });
 
   window.addEventListener('keydown', function (e) {
+    if (tourOverlay && !tourOverlay.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); endTour(true); }
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        e.preventDefault();
+        if (tourIdx < activeTourSteps.length - 1) { tourIdx++; renderTourStep(); }
+        else endTour(true);
+      } else if (e.key === 'ArrowLeft' && tourIdx > 0) {
+        e.preventDefault();
+        tourIdx--;
+        renderTourStep();
+      }
+      return;
+    }
+    if (settingsModal && !settingsModal.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
+      return;
+    }
     if (lbEl && !lbEl.hidden) {
       if (e.key === 'Escape') closePhotoLb();
       else if (e.key === 'ArrowLeft') openPhotoLb(lbIndex - 1);
@@ -1919,7 +2290,11 @@
     radialForce += radialVel;
 
     zoom += (targetZoom - zoom) * 0.085;
-    var idleOffset = 0;
+    var leftRailShown = W > 1120 && (uiPrefs.introHeader !== false || uiPrefs.quickLocate !== false);
+    var rightRailShown = W > 1120 && uiPrefs.rightMusic !== false;
+    var idleOffset = (!playMode && leftRailShown && !rightRailShown)
+      ? Math.min(W * 0.085, 104)
+      : ((!playMode && !leftRailShown && rightRailShown) ? -Math.min(W * 0.085, 104) : 0);
     var inspectOffset = W > 820 ? -Math.min(W * 0.16, 205) : 0;
     var targetShift = playMode ? 0 : (activeNodeIdx !== -1 ? inspectOffset : idleOffset);
     centerOffsetX += (targetShift - centerOffsetX) * 0.085;
@@ -2364,6 +2739,8 @@
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
       { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 17 个节点同步实时形变', tag: '3D', run: morphShape },
+      { title: '打开界面显示设置（自定义开关各面板）', sub: '自由隐藏或显示精选直达、我的歌单、操控舱与标签', tag: 'UI', run: openSettings },
+      { title: '重新查看新手功能引导', sub: '高亮介绍 3D 星球、音频律动与全部快捷按键', tag: 'GUIDE', run: function () { startTour(true); } },
       { title: '显示 / 隐藏星球上的全部标签', sub: '一键切换纯净星球视角或显示 17 个节点标签', tag: 'VIEW', run: function () { setLabelsVisible(!labelsVisible, true, true); } },
       { title: '开启「炫彩 RGB 流光」渐变皮肤', sub: '全息彩虹球体、流动霓虹网格与全页炫彩 UI', tag: 'RGB', run: function () { applyPalette(1, true); if (window.QYX) window.QYX.toast('✦ 已开启炫彩 RGB 流光皮肤'); } },
       { title: '切换球体光谱配色', sub: '香槟曜石 / 炫彩 RGB / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1, true); if (window.QYX) window.QYX.toast('✦ 光谱皮肤：' + PALETTES[paletteIdx].name); } },

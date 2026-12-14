@@ -19,7 +19,7 @@
 <link rel="canonical" href="https://qyx2007fk.github.io/qyx-orbital/" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="preload" href="assets/tokyo.webp" as="image" />
-<link rel="stylesheet" href="styles.css?v=20261213v13" />
+<link rel="stylesheet" href="styles.css?v=20261214v1" />
 <script>
   document.documentElement.classList.replace('no-js', 'js');
   try {
@@ -98,6 +98,12 @@
   <symbol id="i-eye-off" viewBox="0 0 24 24">
     <path d="M3 3l18 18M10.6 5.7A9.7 9.7 0 0 1 12 5.5c5.9 0 9.5 6.5 9.5 6.5a16.8 16.8 0 0 1-3.3 4.1M6.4 6.9C4 8.7 2.5 12 2.5 12s3.6 6.5 9.5 6.5c1.5 0 2.9-.4 4.1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24">
+    <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+    <circle cx="9" cy="7" r="2.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.65"/>
+    <circle cx="15.5" cy="12" r="2.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.65"/>
+    <circle cx="10.5" cy="17" r="2.2" fill="var(--bg)" stroke="currentColor" stroke-width="1.65"/>
+  </symbol>
 </svg>
 
 <!-- ───────────────────────── Full-Viewport 3D Sphere Atelier ───────────────────────── -->
@@ -141,6 +147,9 @@
         <svg class="icon icon-snd-off" aria-hidden="true"><use href="#i-sound-off"/></svg>
       </button>
       <a class="hud-pill-link" href="gallery.html">画廊 <span id="hudPhotoCount">88</span></a>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="界面显示设置" title="界面显示设置（自定义开关各面板）">
+        <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+      </button>
       <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="切换深浅色主题">
         <svg class="icon icon-sun"><use href="#i-sun"/></svg>
         <svg class="icon icon-moon"><use href="#i-moon"/></svg>
@@ -377,9 +386,91 @@
   <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="下一张">→</button>
 </div>
 
+<!-- ───────────────────────── UI Preferences Settings Modal ───────────────────────── -->
+<div class="settings-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-label="界面显示设置" hidden>
+  <div class="settings-dialog">
+    <div class="settings-head">
+      <div>
+        <span class="settings-kicker">INTERFACE PREFERENCES</span>
+        <h2 class="settings-title">界面显示设置</h2>
+      </div>
+      <button class="ins-close-btn" id="settingsClose" type="button" aria-label="关闭设置">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="settings-body">
+      <p class="settings-hint">自由开启或隐藏主页面中的各个功能模块，设置会自动保存。</p>
+      <div class="settings-list" id="settingsList">
+        <label class="setting-row">
+          <span class="setting-meta"><b>左侧标题与简介</b><small>站点主标题与内容概览文案</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="introHeader" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>精选直达与探索进度</b><small>左侧快速定位列表与随机跃迁</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="quickLocate" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>右侧我的歌单</b><small>主页右侧常驻歌单与音频律动面板</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="rightMusic" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>星球表面全部标签</b><small>控制 3D 星球上 17 个悬浮节点卡片显示</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="sphereLabels" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>底部星球操控舱</b><small>形态切换、皮肤、标签开关、暂停与转速</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="ctrlDock" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>底部分类导航栏</b><small>全部 / 作品 / 摄影 / 歌单 / 资源等分类</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="catDock" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>悬浮迷你播放器</b><small>收起歌单或移动端播放时的迷你控制条</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="miniPlayer" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>顶部实时时钟</b><small>左上角品牌旁的 UTC+8 实时时间</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="clock" checked /><i></i></span>
+        </label>
+        <label class="setting-row">
+          <span class="setting-meta"><b>右下角快捷键提示与上传入口</b><small>Space 引力波提示与上传歌曲/照片链接</small></span>
+          <span class="ui-switch"><input type="checkbox" data-ui-key="rightMeta" checked /><i></i></span>
+        </label>
+      </div>
+    </div>
+    <div class="settings-foot">
+      <button class="settings-btn" id="settingsZen" type="button">纯净沉浸模式</button>
+      <button class="settings-btn" id="settingsReset" type="button">全部恢复默认</button>
+      <button class="settings-btn settings-btn--gold" id="settingsReplayTour" type="button">重新查看引导</button>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────────────── Interactive Startup Onboarding Tour ───────────────────────── -->
+<div class="tour-overlay" id="tourOverlay" role="dialog" aria-modal="true" aria-label="新手功能引导" hidden>
+  <div class="tour-spotlight" id="tourSpotlight" aria-hidden="true"></div>
+  <div class="tour-card" id="tourCard">
+    <div class="tour-head">
+      <span class="tour-step-badge" id="tourStepBadge">GUIDE 01 / 05</span>
+      <button class="tour-skip-btn" id="tourSkip" type="button">跳过引导</button>
+    </div>
+    <h3 class="tour-title" id="tourTitle">欢迎来到 QYX 3D 空间站</h3>
+    <p class="tour-desc" id="tourDesc"></p>
+    <div class="tour-keys" id="tourKeys"></div>
+    <div class="tour-foot">
+      <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+      <div class="tour-nav">
+        <button class="tour-btn" id="tourPrev" type="button">上一步</button>
+        <button class="tour-btn tour-btn--primary" id="tourNext" type="button">下一步 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js?v=20261213v11" defer></script>
-<script src="sphere.js?v=20261213v18" defer></script>
+<script src="sphere.js?v=20261214v1" defer></script>
 </body>
 </html>
