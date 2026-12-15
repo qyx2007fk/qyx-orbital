@@ -179,7 +179,7 @@
     <div class="rail-header">
       <p class="intro-kicker"><i class="live-dot" aria-hidden="true"></i>QYX · ORBITAL PORTFOLIO</p>
       <h1 class="intro-title">一球之内，<br /><span class="gold-chrome">尽览全部作品。</span></h1>
-      <p class="intro-sub">3 款实时图形作品、88 张摄影存档、个人歌单与 10 项效率资源，全部锚定于中央音频律动 3D 球体。</p>
+      <p class="intro-sub">4 款实时互动与策略作品、88 张摄影存档、个人歌单与 10 项效率资源，全部锚定于中央音频律动 3D 球体。</p>
     </div>
 
     <div class="rail-index" id="railIndex" aria-label="精选项目快速定位">
@@ -199,13 +199,18 @@
         <span class="rail-meta"><b>卡通大乱斗</b><small>Three.js · 3D FPS</small></span>
         <span class="rail-arrow">↗</span>
       </button>
-      <button class="rail-item" type="button" data-focus-id="photography">
+      <button class="rail-item" type="button" data-focus-id="stronghold-protocol">
         <span class="rail-no">04</span>
+        <span class="rail-meta"><b>卫戍协议</b><small>自走棋 × 塔防 · 明日方舟同人</small></span>
+        <span class="rail-arrow">↗</span>
+      </button>
+      <button class="rail-item" type="button" data-focus-id="photography">
+        <span class="rail-no">05</span>
         <span class="rail-meta"><b>摄影画廊</b><small id="railPhotoMeta">88 张视觉存档</small></span>
         <span class="rail-arrow">↗</span>
       </button>
       <button class="rail-item" type="button" data-focus-id="playlist">
-        <span class="rail-no">05</span>
+        <span class="rail-no">06</span>
         <span class="rail-meta"><b>我的歌单</b><small id="railMusicMeta">音频律动 · 在线播放</small></span>
         <span class="rail-arrow">♪</span>
       </button>
@@ -213,7 +218,7 @@
         <div class="explore-meter">
           <div class="explore-row">
             <span>球面探索进度</span>
-            <b id="exploreCount">0 / 17</b>
+            <b id="exploreCount">0 / 18</b>
           </div>
           <div class="explore-bar"><i id="exploreFill"></i></div>
         </div>
@@ -361,8 +366,8 @@
     </div>
 
     <nav class="constellation-dock" id="constellationDock" aria-label="按类别聚焦球体节点">
-      <button class="dock-btn is-active" type="button" data-cat="all">全部 <em>17</em></button>
-      <button class="dock-btn" type="button" data-cat="work">作品 <em>3</em></button>
+      <button class="dock-btn is-active" type="button" data-cat="all">全部 <em>18</em></button>
+      <button class="dock-btn" type="button" data-cat="work">作品 <em>4</em></button>
       <button class="dock-btn" type="button" data-cat="photo">摄影 <em id="dockPhotoCount">88</em></button>
       <button class="dock-btn" type="button" data-cat="music">歌单 <em id="dockMusicCount">♪</em></button>
       <button class="dock-btn" type="button" data-cat="tool">资源 <em>10</em></button>
@@ -436,7 +441,7 @@
           <span class="ui-switch"><input type="checkbox" data-ui-key="rightMusic" checked /><i></i></span>
         </label>
         <label class="setting-row">
-          <span class="setting-meta"><b>星球表面全部标签</b><small>控制 3D 星球上 17 个悬浮节点卡片显示</small></span>
+          <span class="setting-meta"><b>星球表面全部标签</b><small>控制 3D 星球上 18 个悬浮节点卡片显示</small></span>
           <span class="ui-switch"><input type="checkbox" data-ui-key="sphereLabels" checked /><i></i></span>
         </label>
         <label class="setting-row">
@@ -493,6 +498,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js?v=20261213v11" defer></script>
-<script src="sphere.js?v=20261214v8" defer></script>
+<script src="sphere.js?v=20261215v1" defer></script>
 </body>
 </html>

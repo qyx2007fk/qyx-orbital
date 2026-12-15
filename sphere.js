@@ -1,6 +1,6 @@
 /* ============================================================
    QYX — High-FPS Audio-Reactive 3D Sphere Atelier & Playground
-   17 Live Nodes · Playlist Player · Web/System/Mic Audio FFT ·
+   18 Live Nodes · Playlist Player · Web/System Audio FFT ·
    64-Bar Circular Spectrum · 4 Morphing Models · Orbit Catcher
    ============================================================ */
 (function () {
@@ -908,7 +908,7 @@
   }
 
   /* ---------------------------------------------------------
-     2. Complete 17-Node Content Graph (Now Including Playlist!)
+     2. Complete 18-Node Content Graph (Now Including Playlist!)
      --------------------------------------------------------- */
   var ITEMS = [
     {
@@ -934,6 +934,14 @@
       tags: ['Three.js', '3D 第一人称', '5 大关卡', '三阶段 BOSS'],
       desc: '色彩明快的 3D 第一人称快节奏射击作品。涵盖五把特色武器、五个主题世界、三阶段 BOSS 机制与武器皮肤收集系统。',
       specs: [['体验形态', '单人 · 5 大关卡'], ['操控方式', '鼠标 + WASD'], ['核心引擎', 'Three.js WebGL'], ['运行状态', 'Online · 即开即玩']]
+    },
+    {
+      id: 'stronghold-protocol', cat: 'work', tier: 'hero',
+      kicker: 'WORK 04 / AUTO-CHESS TD', label: '卫戍协议', sub: 'AUTO-CHESS · TD', en: 'STRONGHOLD PROTOCOL',
+      cover: 'assets/stronghold-protocol.png', url: 'https://qyx2007fk.github.io/arknights-stronghold-protocol/', cta: '启动卫戍协议',
+      tags: ['自走棋 × 塔防', '28 名干员', '四大叠层盟约', '14 波领袖战'],
+      desc: '明日方舟「卫戍协议：盟约」高质量独立网页复刻版。融合 Lv.1–Lv.6 自走棋经济运营、三连【精锐】晋升、装备二合一进阶、四大核心叠层盟约（28 名标志性干员）与 2.5D 全自动塔防战场，含 3 张战术地图、14 波敌军与三大领袖战。',
+      specs: [['体验形态', '单人策略 · 自走棋塔防'], ['操控方式', '键鼠 / 快捷键'], ['核心引擎', '纯原生零依赖 Web'], ['运行状态', 'Online · 即开即玩']]
     },
     {
       id: 'photography', cat: 'photo', tier: 'hero',
@@ -1046,13 +1054,14 @@
   }
 
   var NODE_PRESETS = [
-    [0.02, 0.08, 1.05],     // 0: 东京漫步
-    [-0.76, 0.3, 0.64],     // 1: 零号实验区
-    [0.74, 0.24, 0.66],     // 2: 卡通大乱斗
-    [0.05, 0.78, 0.65],     // 3: 摄影画廊
-    [0.0, -0.68, 0.76],     // 4: 我的歌单 (front lower centerpiece!)
-    [-0.68, -0.46, 0.6],    // 5: 关于 qyx
-    [0.68, -0.44, 0.6]      // 6: 保持联系
+    [0.0, 0.14, 1.05],      // 0: 东京漫步
+    [-0.78, 0.24, 0.62],    // 1: 零号实验区
+    [0.78, 0.22, 0.62],     // 2: 卡通大乱斗
+    [0.56, 0.72, 0.48],     // 3: 卫戍协议
+    [-0.12, 0.84, 0.56],    // 4: 摄影画廊
+    [0.0, -0.66, 0.78],     // 5: 我的歌单 (front lower centerpiece!)
+    [-0.70, -0.44, 0.58],   // 6: 关于 qyx
+    [0.70, -0.42, 0.58]     // 7: 保持联系
   ];
 
   var nodes = ITEMS.map(function (item, idx) {
@@ -2032,7 +2041,7 @@
       pad: 8,
       radius: 18,
       title: '精选直达与球面探索进度',
-      desc: '点击精选项目可直接旋转定位到对应节点；底部会记录 17 个球面节点的探索进度，点「随机跃迁」探索未发现内容。',
+      desc: '点击精选项目可直接旋转定位到对应节点；底部会记录 18 个球面节点的探索进度，点「随机跃迁」探索未发现内容。',
       keys: [['01–05', '一键直达'], ['探索进度', '收集全部节点'], ['随机跃迁', '探索未知']]
     },
     {
@@ -3137,7 +3146,7 @@
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // 6. Project 17 Content Nodes
+    // 6. Project 18 Content Nodes
     for (var ni = 0; ni < nodes.length; ni++) {
       var nd = nodes[ni];
       var nt = nd.targets[shapeIdx];
@@ -3316,10 +3325,10 @@
       { title: '前往上传歌曲 / 管理歌单', sub: '使用 GitHub Token 上传 MP3/M4A/WAV 到仓库', tag: 'UPLOAD', run: function () { window.location.href = 'upload.html#music'; } },
       { title: '开启「星轨捕手」3D 流星捕获玩法', sub: '30 秒引力波捕获流星、连击加分与最高分记录', tag: 'PLAY', run: startPlayMode },
       { title: '随机星际跃迁 (WARP)', sub: '随机定位到一个未探索的球面节点', tag: 'WARP', run: randomWarp },
-      { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 17 个节点同步实时形变', tag: '3D', run: morphShape },
+      { title: '切换 3D 空间模型形态 (球体 / 圆环 / 螺旋 / 银河)', sub: '全部 18 个节点同步实时形变', tag: '3D', run: morphShape },
       { title: '打开界面显示设置（自定义开关各面板）', sub: '自由隐藏或显示精选直达、我的歌单、操控舱与标签', tag: 'UI', run: openSettings },
       { title: '重新查看新手功能引导', sub: '高亮介绍 3D 星球、音频律动与全部快捷按键', tag: 'GUIDE', run: function () { startTour(true); } },
-      { title: '显示 / 隐藏星球上的全部标签', sub: '一键切换纯净星球视角或显示 17 个节点标签', tag: 'VIEW', run: function () { setLabelsVisible(!labelsVisible, true, true); } },
+      { title: '显示 / 隐藏星球上的全部标签', sub: '一键切换纯净星球视角或显示 18 个节点标签', tag: 'VIEW', run: function () { setLabelsVisible(!labelsVisible, true, true); } },
       { title: '开启「炫彩 RGB 流光」渐变皮肤', sub: '全息彩虹球体、流动霓虹网格与全页炫彩 UI', tag: 'RGB', run: function () { applyPalette(1, true); if (window.QYX) window.QYX.toast('✦ 已开启炫彩 RGB 流光皮肤'); } },
       { title: '切换球体光谱配色', sub: '香槟曜石 / 炫彩 RGB / 冰蓝星际 / 翡翠极光 / 赤金熔岩', tag: 'SKIN', run: function () { applyPalette(paletteIdx + 1, true); if (window.QYX) window.QYX.toast('✦ 光谱皮肤：' + PALETTES[paletteIdx].name); } },
       { title: '星球转速：极速狂飙 (3.5×)', sub: '高速自转与轨道星环加速', tag: 'SPEED', run: function () { setSpinSpeed(3.5, true, true); } },
